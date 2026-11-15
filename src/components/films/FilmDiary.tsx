@@ -14,7 +14,7 @@ import type { ViewerCaps } from "./ReviewItem";
 
 type Css = CSSProperties & Record<`--${string}`, string | number>;
 type Me = { handle: string } | null;
-type Sort = "new" | "popular" | "high" | "low";
+type Sort = "reviews" | "new" | "popular" | "high" | "low";
 
 export default function FilmDiary({
   film,
@@ -36,9 +36,15 @@ export default function FilmDiary({
   checkedIn: boolean;
 }) {
   const viewer: ViewerCaps = { signedIn: !!me, isMod };
-  const [sort, setSort] = useState<Sort>("new");
+  const [sort, setSort] = useState<Sort>("reviews");
   const others = useMemo(() => {
     const list = reviews.filter((r) => !r.mine);
+    // Default: written reviews first, longest to shortest, then rating-only entries (newest first).
+    if (sort === "reviews") {
+      const written = list.filter((r) => r.body.trim()).sort((a, b) => b.body.trim().length - a.body.trim().length);
+      const ratingsOnly = list.filter((r) => !r.body.trim());
+      return [...written, ...ratingsOnly];
+    }
     if (sort === "popular") return [...list].sort((a, b) => b.likes - a.likes || b.commentCount - a.commentCount);
     if (sort === "high") return [...list].sort((a, b) => b.rating - a.rating);
     if (sort === "low") return [...list].sort((a, b) => a.rating - b.rating);
@@ -83,6 +89,7 @@ export default function FilmDiary({
             <label className="sort">
               <span>Sort</span>
               <select value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
+                <option value="reviews">Reviews first</option>
                 <option value="new">Newest</option>
                 <option value="popular">Popular</option>
                 <option value="high">Highest rated</option>
