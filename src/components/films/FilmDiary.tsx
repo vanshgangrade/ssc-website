@@ -11,6 +11,7 @@ import { deleteReview, saveReview } from "@/app/diary/actions";
 import { StarInput, Stars, starLabel } from "./Stars";
 import { ReviewActions, ReviewBody, ReviewItem, shareReview } from "./ReviewItem";
 import type { ViewerCaps } from "./ReviewItem";
+import { rankReviews } from "./rankReviews";
 
 type Css = CSSProperties & Record<`--${string}`, string | number>;
 type Me = { handle: string } | null;
@@ -39,12 +40,8 @@ export default function FilmDiary({
   const [sort, setSort] = useState<Sort>("reviews");
   const others = useMemo(() => {
     const list = reviews.filter((r) => !r.mine);
-    // Default: written reviews first, longest to shortest, then rating-only entries (newest first).
-    if (sort === "reviews") {
-      const written = list.filter((r) => r.body.trim()).sort((a, b) => b.body.trim().length - a.body.trim().length);
-      const ratingsOnly = list.filter((r) => !r.body.trim());
-      return [...written, ...ratingsOnly];
-    }
+    // Default: the most useful written reviews, balanced to mirror the overall opinion, then rating-only entries.
+    if (sort === "reviews") return rankReviews(list);
     if (sort === "popular") return [...list].sort((a, b) => b.likes - a.likes || b.commentCount - a.commentCount);
     if (sort === "high") return [...list].sort((a, b) => b.rating - a.rating);
     if (sort === "low") return [...list].sort((a, b) => a.rating - b.rating);
