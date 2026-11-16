@@ -35,7 +35,7 @@ export default async function ProfilePage({ params }: Props) {
         <div className="pcopy">
           <h1>{profile.name}</h1>
           <p className="phandle">
-            @{profile.handle} · joined {joined}
+            @{profile.handle} · <span className="grp">{profile.group}</span> · joined {joined}
           </p>
           <p className="pfollow">
             <b>{data.followers}</b> {data.followers === 1 ? "follower" : "followers"} · <b>{data.following}</b> following

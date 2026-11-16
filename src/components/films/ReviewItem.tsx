@@ -48,13 +48,16 @@ export function ReviewItem({
             <div className="rhead">
               <Avatar name={review.author.name} image={review.author.image} />
               <div>
-                {review.author.handle ? (
-                  <Link className="rname" href={`${base}/${review.author.handle}`}>
-                    {review.author.name}
-                  </Link>
-                ) : (
-                  <p className="rname">{review.author.name}</p>
-                )}
+                <p className="rwho">
+                  {review.author.handle ? (
+                    <Link className="rname" href={`${base}/${review.author.handle}`}>
+                      {review.author.name}
+                    </Link>
+                  ) : (
+                    <span className="rname">{review.author.name}</span>
+                  )}
+                  <span className="grp">{review.author.group}</span>
+                </p>
                 <ReviewDate review={review} />
               </div>
             </div>
@@ -245,7 +248,7 @@ function CommentRow({ comment, viewer }: { comment: CommentDTO; viewer: ViewerCa
       <Avatar name={comment.author.name} image={comment.author.image} size={26} />
       <div className="cmain">
         <p className="cmeta">
-          <b>{comment.author.name}</b> · {formatDate(comment.createdAt)}
+          <b>{comment.author.name}</b> <span className="grp">{comment.author.group}</span> · {formatDate(comment.createdAt)}
         </p>
         <p className="cbody">{comment.body}</p>
       </div>

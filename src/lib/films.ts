@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { isAdminEmail } from "@/lib/admin";
-import { RATING_MAX, RATING_MIN } from "@/lib/filmRules";
+import { RATING_MAX, RATING_MIN, memberGroup } from "@/lib/filmRules";
 
 export type FilmSummary = {
   slug: string;
@@ -20,7 +20,8 @@ export type FilmStats = {
   histogram: number[];
 };
 
-export type Author = { name: string; handle: string | null; image: string | null };
+// group is the campus label (batch / higher degree / PhD / faculty-staff); the email itself never leaves the server.
+export type Author = { name: string; handle: string | null; image: string | null; group: string };
 
 export type CommentDTO = {
   id: string;
@@ -54,6 +55,7 @@ export type ProfileDTO = {
   bio: string;
   image: string | null;
   joined: string;
+  group: string;
 };
 
 // Who is looking at the page, and what they may do. Roles are never shown to anyone else.
@@ -73,7 +75,7 @@ function toFilm(f: { slug: string; title: string; year: number | null; meta: str
   return { slug: f.slug, title: f.title, year: f.year, meta: f.meta, posterUrl: f.posterUrl, reviewsOpen: f.reviewsOpen };
 }
 
-const authorSelect = { name: true, image: true, profile: { select: { handle: true, displayName: true } } } as const;
+const authorSelect = { name: true, email: true, image: true, profile: { select: { handle: true, displayName: true } } } as const;
 
 function reviewSelect(viewerId: string | null) {
   return {
@@ -108,8 +110,8 @@ function publicName(displayName: string | null | undefined, name: string | null 
   return displayName?.trim() || name?.trim() || "SSC member";
 }
 
-function toAuthor(u: { name: string | null; image: string | null; profile: { handle: string; displayName: string | null } | null }): Author {
-  return { name: publicName(u.profile?.displayName, u.name), handle: u.profile?.handle ?? null, image: u.image };
+function toAuthor(u: { name: string | null; email: string; image: string | null; profile: { handle: string; displayName: string | null } | null }): Author {
+  return { name: publicName(u.profile?.displayName, u.name), handle: u.profile?.handle ?? null, image: u.image, group: memberGroup(u.email).label };
 }
 
 // One query for every (person, film) pair in the list, instead of one per review.
@@ -206,6 +208,7 @@ export async function getProfilePage(handle: string, viewerId: string | null) {
       user: {
         select: {
           name: true,
+          email: true,
           image: true,
           _count: { select: { followers: true, following: true } },
           followers: { where: { followerId: viewerId ?? "" }, select: { followerId: true } },
@@ -223,6 +226,7 @@ export async function getProfilePage(handle: string, viewerId: string | null) {
       bio: profile.bio,
       image: profile.user.image,
       joined: profile.createdAt.toISOString(),
+      group: memberGroup(profile.user.email).label,
     } satisfies ProfileDTO,
     isMe: viewerId === profile.userId,
     followers: profile.user._count.followers,
