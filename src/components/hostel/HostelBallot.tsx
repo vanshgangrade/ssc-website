@@ -134,8 +134,14 @@ export default function HostelBallot({
   // The ticket opens by itself the moment a vote is in.
   const castNo = cast?.no ?? 0;
   useEffect(() => {
-    if (castNo && !ticket.current?.open) ticket.current?.showModal();
+    if (castNo) openTicket();
   }, [castNo]);
+
+  function openTicket() {
+    if (!ticket.current || ticket.current.open) return;
+    ticket.current.showModal();
+    ticket.current.scrollTop = 0; // focus lands on Done, which can sit below the fold on small phones
+  }
 
   function ticketClosed() {
     if (ticket.current?.returnValue === "change") {
@@ -223,7 +229,7 @@ export default function HostelBallot({
                 {left && !closed && films.length > 0 && <p className="hb-left">Closes in {left}</p>}
                 {per > 1 && <p className="hb-left">Each window is {per} votes.</p>}
                 {mine && session && !closed && (
-                  <button className="hb-text" type="button" onClick={() => ticket.current?.showModal()}>
+                  <button className="hb-text" type="button" onClick={openTicket}>
                     See your ticket
                   </button>
                 )}
@@ -275,7 +281,7 @@ export default function HostelBallot({
                     {f.blurb && <p className="hb-blurb">{f.blurb}</p>}
                     {!closed &&
                       (isMine ? (
-                        <button className="hb-btn hb-pick" type="button" onClick={() => ticket.current?.showModal()}>
+                        <button className="hb-btn hb-pick" type="button" onClick={openTicket}>
                           Your pick. See the ticket
                         </button>
                       ) : (
@@ -304,25 +310,42 @@ export default function HostelBallot({
 
       {mine && session && (
         <dialog ref={ticket} className="hb-ticket" aria-label="Your ticket" onClose={ticketClosed} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
-          <div className="tk">
-            <Lit poster={posters[mine.id]} clip={mine.clip} alt="" pixels />
+          <p className="tk-in">Your vote is in. Here is your ticket.</p>
+          <div className="tk" style={{ "--c": mine.color } as Css}>
             <div className="tk-main">
-              <p>Silver Screen Club</p>
-              <h2>{mine.name}</h2>
-              <dl>
-                <dt>Name</dt>
-                <dd>{session.name || session.email.split("@")[0]}</dd>
-                <dt>Venue</dt>
-                <dd>The Auditorium</dd>
-                <dt>Time</dt>
-                <dd>8:00 pm</dd>
-              </dl>
-              <p>Valid only if this film wins. A souvenir of your vote, not an entry pass.</p>
+              <Lit poster={posters[mine.id]} alt="" />
+              <div>
+                <p className="tk-top">
+                  <span>Silver Screen Club</span>
+                  <span>BITS Goa</span>
+                </p>
+                <h2>{mine.name}</h2>
+                <dl>
+                  <div>
+                    <dt>Name</dt>
+                    <dd>{session.name || session.email.split("@")[0]}</dd>
+                  </div>
+                  <div>
+                    <dt>Venue</dt>
+                    <dd>The Auditorium</dd>
+                  </div>
+                  <div>
+                    <dt>Time</dt>
+                    <dd>8:00 pm</dd>
+                  </div>
+                  {cast?.at != null && (
+                    <div>
+                      <dt>Vote no.</dt>
+                      <dd>{fmt(cast.at)}</dd>
+                    </div>
+                  )}
+                </dl>
+                <p>Valid only if this film wins the ballot. A souvenir of your vote, not an entry pass.</p>
+              </div>
             </div>
             <div className="tk-stub">
               <b>Admit one</b>
-              {cast?.at != null && <span>Vote no. {fmt(cast.at)}</span>}
-              <Windows seed={`${session.email}|${mine.id}`} />
+              <Barcode seed={`${session.email}|${mine.id}`} />
               <span>SSC-{("000000" + hash(`${session.email}|${mine.id}`).toString(36).toUpperCase()).slice(-6)}</span>
             </div>
           </div>
@@ -348,18 +371,20 @@ function hash(s: string): number {
   return h;
 }
 
-/** A strip of lit windows, different for every voter. Decorative only. */
-function Windows({ seed }: { seed: string }) {
+/** Different for every voter, and decorative only. Bars sit on whole pixels, like everything else here. */
+function Barcode({ seed }: { seed: string }) {
   let h = hash(seed);
-  const lit: boolean[] = [];
-  while (lit.length < 72) {
+  const bars: { x: number; w: number }[] = [];
+  for (let x = 0; x < 100; ) {
     h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0;
-    lit.push((h >>> 9) % 5 < 2);
+    const w = Math.min(100 - x, 1 + (h % 3));
+    bars.push({ x, w });
+    x += w + 1 + ((h >>> 12) % 3);
   }
   return (
-    <svg viewBox="0 0 24 4.5" aria-hidden="true">
-      {lit.map((on, i) => (
-        <rect key={i} x={(i % 24) + 0.15} y={Math.floor(i / 24) * 1.5 + 0.2} width={0.7} height={1.1} className={on ? "on" : ""} />
+    <svg viewBox="0 0 100 14" preserveAspectRatio="none" shapeRendering="crispEdges" aria-hidden="true">
+      {bars.map((b) => (
+        <rect key={b.x} x={b.x} width={b.w} height={14} />
       ))}
     </svg>
   );

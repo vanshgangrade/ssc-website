@@ -25,15 +25,14 @@ function frames() {
 
 /**
  * A film. With a clip, a wall of small windows plays it on a loop. Without one, or if the clip
- * can't load, it is simply the poster, or the poster in windows when `pixels` is set.
+ * can't load, it is simply the poster.
  */
-export default function Lit({ poster, clip, alt, pixels = false }: { poster?: string; clip?: Clip; alt: string; pixels?: boolean }) {
+export default function Lit({ poster, clip, alt }: { poster?: string; clip?: Clip; alt: string }) {
   const root = useRef<HTMLSpanElement>(null);
   const panes = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
   const moving = !!clip && !failed;
-  const inWindows = moving || pixels;
-  const src = moving ? clip.src : poster;
+  const src = moving ? clip.src : null;
   const focus = clip?.x ?? 0.5;
 
   useEffect(() => {
@@ -59,15 +58,6 @@ export default function Lit({ poster, clip, alt, pixels = false }: { poster?: st
       g.drawImage(frames(), 0, 0);
       cv.classList.add("on");
     };
-
-    if (!moving) {
-      const img = new Image();
-      img.onload = () => show(img, img.naturalWidth, img.naturalHeight);
-      img.src = src;
-      return () => {
-        img.onload = null;
-      };
-    }
 
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const video = document.createElement("video");
@@ -107,11 +97,11 @@ export default function Lit({ poster, clip, alt, pixels = false }: { poster?: st
       video.removeAttribute("src");
       video.load();
     };
-  }, [src, moving, focus]);
+  }, [src, focus]);
 
   return (
     <span className="hb-poster" ref={root} role="img" aria-label={alt || undefined} aria-hidden={!alt || undefined}>
-      {inWindows ? (
+      {moving ? (
         <canvas ref={panes} width={W} height={H} />
       ) : (
         // eslint-disable-next-line @next/next/no-img-element -- posters are data: URIs, which next/image can't optimize
