@@ -91,16 +91,14 @@ const bow = { amb: 0, rim: [255, 180, 70], draw(g, C, R, t) {
   }); } };
 
 /* ---------- ballot ---------- */
-let F = [], mine = -1, ready = false, open = true;
-const COL = ['#ffb02e', '#4db5ff', '#2ed3b0', '#ff6f9c', '#b18cff'];
+/* the result that got Ramayana its screening. A picture only: voting happens at /vote */
+const F = [{ n: 706, c: '#ffb02e' }, { n: 347, c: '#4db5ff' }, { n: 191, c: '#2ed3b0' }];
 const votes = i => F[i].n, total = () => F.reduce((a, f) => a + f.n, 0), most = () => Math.max(1, ...F.map(f => f.n));
 const ballot = { amb: 0, rim: [255, 200, 110], draw(g, C, R, t) {
-  if (!F.length) { if (ready) lines(g, C, R, ['SOON'], ['#ffc65c']); return; }
   const m = F.length, wide = Math.floor((C - (C > 90 ? 18 : 4) - m * 2) / m), w = C < 90 ? wide : Math.min(wide, Math.max(Math.round(wide * .62), Math.ceil(most() / (R * .42)))), gp = w < wide ? Math.round(C * .04) : 3, x0 = Math.floor((C - w * m - (m - 1) * gp) / 2);
   F.forEach((f, i) => {
     const n = votes(i), x = x0 + i * (w + gp), full = Math.floor(n / w), rest = n % w;
     g.fillStyle = f.c; g.fillRect(x, R - full, w, full); g.fillRect(x, R - full - 1, rest, 1);
-    if (mine === i) { const p = n - 1; g.fillStyle = Math.sin(t * 7) > -.2 ? '#fff' : f.c; g.fillRect(x + p % w - 1, R - 1 - Math.floor(p / w) - 1, 3, 2); }
     /* two fat digits and a small, plain percent sign */
     const s = '' + Math.round(n / (total() || 1) * 100), pw = Math.max(5, Math.round(w * .2)), dw = w - pw - 2, [, bw, , bh] = box(g, s), h = Math.max(7, Math.min(Math.round(dw * bh / bw * (C < 90 ? 1.9 : 1.3)), R - full - 6)), y = R - full - 3 - h, e = Math.max(1, Math.floor(pw / 5));
     g.fillStyle = '#fff3d6'; word(g, s, x, y, dw, h);
@@ -237,7 +235,7 @@ class Block {
   }
   frame(t) {
     this.size(); const { W, H, D, C, R, x, y, h, lo, lg, th, rn, im, g } = this, S = this.scenes;
-    const i = Math.min(S.length - 2, Math.floor(this.s)), f = this.s - i, k = clamp((f - .25) / .5), A = S[i], B = S[i + 1], d = [], hd = [];
+    const i = Math.min(S.length - 2, Math.floor(this.s)), f = this.s - i, k = clamp((f - .3) / .4), A = S[i], B = S[i + 1], d = [], hd = [];
     for (const c in clips) { const v = clips[c].v, go = Math.abs(c - this.s) < .75 && !calm.matches; if (go) clips[c].loop(); if (go && v.paused) v.play().catch(() => {}); else if (!go && !v.paused) v.pause(); }
     [A, B].forEach((s, n) => { if (n ? k > 0 : k < 1) { lg[n].clearRect(0, 0, C, R); const c = clips[i + n]; if (c && c.ok) { c.bars(); c.draw(lg[n], C, R, (W - x * 2) / h); hd[n] = c; } else s.draw(lg[n], C, R, t); d[n] = lg[n].getImageData(0, 0, C, R).data; } });
     const o = im.data, intro = this.intro ? 1 : clamp((t - this.t0) / 1.5), q = t - this.cutAt, dark = q < 4;
@@ -277,22 +275,21 @@ class Block {
 const SHOW = [title, jet, heart, bow, eye, rug, ballot, leader, shout, five, fin, out];
 const main = new Block($('block'), $('show'), SHOW);
 main.intro = calm.matches;
-for (const [id, sc] of [['ballot', ballot], ['reviews', shout]]) $(id).style.top = `calc((100% - 100svh) * ${SHOW.indexOf(sc) / (SHOW.length - 1)})`;
+for (const [id, sc] of [['reviews', shout]]) $(id).style.top = `calc((100% - 100svh) * ${SHOW.indexOf(sc) / (SHOW.length - 1)})`;
 
 /* Scrolling changes the windows, a few at a time, both ways. Around each stop there is a stretch where the
    picture holds, and a hard flick is caught at the next stop instead of flying past it. */
-const STOPS = ['Title', 'Catch Me If You Can', 'Obsession', 'Ramayana', 'Drishyam', 'Mirzapur', 'the ballot', 'the winner', 'the reviews', 'the rating', 'the end', 'lights out'], LAST = STOPS.length - 1;
-const HOLD = .25, topOf = i => main.host.offsetTop + i / LAST * (main.host.offsetHeight - main.cv.clientHeight), at = y => (y - topOf(0)) / (topOf(1) - topOf(0));
+const STOPS = ['Title', 'Catch Me If You Can', 'Obsession', 'Ramayana', 'Drishyam', 'Mirzapur', 'the vote', 'the winner', 'the reviews', 'the rating', 'the end', 'lights out'], LAST = STOPS.length - 1;
+const HOLD = .3, topOf = i => main.host.offsetTop + i / LAST * (main.host.offsetHeight - main.cv.clientHeight), at = y => (y - topOf(0)) / (topOf(1) - topOf(0));
 const nextStop = (p, dir) => clamp(dir > 0 ? Math.floor(p + HOLD) + 1 : Math.ceil(p - HOLD) - 1, 0, LAST);
-/* the button and the row of windows play the change at a watchable speed */
+/* the button plays the change at a watchable speed */
 let ride = 0; const halt = () => { cancelAnimationFrame(ride); ride = 0; };
 const go = i => {
   halt(); const from = scrollY, to = topOf(i); if (calm.matches || Math.abs(at(from) - i) > 1.6) return scrollTo(0, to);
   let t0 = 0; const step = t => { t0 = t0 || t; const k = clamp((t - t0) / 1500); scrollTo(0, from + (to - from) * ease(k)); ride = k < 1 ? requestAnimationFrame(step) : 0; }; ride = requestAnimationFrame(step);
 };
-STOPS.forEach((n, i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', n); b.title = n[0].toUpperCase() + n.slice(1); b.onclick = () => go(i); $('rail').append(b); });
 $('cue').onclick = () => go(Math.min(LAST, main.a + 1));
-main.onstop = a => { const c = $('cue'); c.hidden = a === LAST; c.classList.toggle('first', !a); if (!c.hidden) c.firstElementChild.textContent = a ? 'Next: ' + STOPS[a + 1] : 'Scroll to start'; [...$('rail').children].forEach((b, i) => i === a ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')); };
+main.onstop = a => { const c = $('cue'); c.hidden = a === LAST; c.classList.toggle('first', !a); if (!c.hidden) c.firstElementChild.textContent = a ? 'Next: ' + STOPS[a + 1] : 'Scroll to start'; };
 /* wheel and trackpad: one gesture can go as far as the next stop, then the leftover momentum is dropped */
 let last = -9e9, size = 0, way = 0, aim = 0, wall = 0, caught = 0;
 addEventListener('wheel', e => {
@@ -331,32 +328,6 @@ $('cut').onclick = () => {
   if (calm.matches) return say('Power cut. Please imagine the dark.', 2200);
   main.cutAt = now; say('Power cut. The generator is considering it.', 1900); kick();
 };
-const LINE = { 'Ramayana: Part 1': 'Bold of you to back the favourite.', 'Project Hail Mary': 'Science thanks you.', 'Dune: Part One': 'The spice must flow.' };
-const note = m => { const l = m.toLowerCase(); return !l.includes('subtitle') ? '' : l.includes('not be') || l.startsWith('no') ? 'No English subtitles' : 'English subtitles'; };
-let signedIn = false, sending = false, error = '';
-const count = () => {
-  const o = $('opts'); if (o.children.length !== F.length || F.some((f, i) => o.children[i].dataset.id !== f.id)) {
-    o.textContent = ''; o.style.setProperty('--n', F.length || 1);
-    F.forEach(f => { const b = document.createElement('button'); b.type = 'button'; b.dataset.id = f.id; b.style.setProperty('--c', f.c); b.append(document.createElement('b'), document.createElement('span')); b.firstChild.textContent = f.t; b.onclick = () => vote(f.id); o.append(b); });
-  }
-  F.forEach((f, i) => { const b = o.children[i], e = document.createElement('em'); b.setAttribute('aria-pressed', mine === i); b.disabled = !open; e.textContent = mine === i ? 'Yours is the white one' : f.s; b.lastChild.replaceChildren(`${f.n.toLocaleString('en-IN')} vote${f.n === 1 ? '' : 's'}`, e); });
-  const T = total().toLocaleString('en-IN'), top = F.reduce((a, f) => f.n > (a ? a.n : 0) ? f : a, null);
-  $('tot').textContent = error || (!ready ? 'Counting the windows…' : !F.length ? 'No ballot right now. Go and argue about the last film.' : !open ? `Voting is closed.${top ? ` ${top.t} takes it, with ${top.n.toLocaleString('en-IN')} of ${T}.` : ''}` : mine >= 0 ? `${LINE[F[mine].t] || 'Noted.'} You can still switch.` : `${T} so far. Pick a film to switch yours on.`);
-};
-const load = () => fetch('/api/home', { cache: 'no-store' }).then(r => { if (!r.ok) throw r.status; return r.json(); }).then(d => {
-  if (sending) return; const id = mine >= 0 && F[mine] ? F[mine].id : load.id, before = most();
-  F = d.movies.map((m, i) => ({ id: m.id, t: m.name, n: m.votes, s: note(m.note), c: COL[i % COL.length] })); open = d.open; ready = true; error = ''; mine = F.findIndex(f => f.id === id);
-  if (most() > before) main.W = 0; if (d.film && d.film.ratings) stats(d.film); count(); kick();
-}).catch(() => { if (!ready) { $('tot').innerHTML = 'The count isn’t loading. <a href="/vote">Open the ballot page</a>.'; setTimeout(load, 8000); } });
-const vote = id => {
-  const i = F.findIndex(f => f.id === id); if (i < 0 || i === mine || sending || !open) return;
-  if (!signedIn) { location.href = '/signin?callbackUrl=' + encodeURIComponent('/#ballot'); return; }
-  const was = mine; sending = true; error = ''; if (was >= 0) F[was].n--; F[i].n++; mine = i; count(); kick();
-  fetch('/api/vote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ movieId: id }) }).then(async r => { if (r.status === 401) signedIn = false; if (!r.ok) throw (await r.json().catch(() => ({}))).error; }).catch(e => { F[i].n--; if (was >= 0) F[was].n++; mine = was; error = `${typeof e === 'string' ? e : 'That didn’t go through'}. Your vote hasn’t changed.`; }).finally(() => { sending = false; count(); kick(); });
-};
-fetch('/api/vote', { cache: 'no-store' }).then(r => { signedIn = r.ok; return r.ok ? r.json() : null; }).then(d => { if (!d) return; load.id = d.myVote; mine = F.findIndex(f => f.id === d.myVote); count(); kick(); }).catch(() => {});
-setInterval(() => { if (main.a === SHOW.indexOf(ballot) && !document.hidden) load(); }, 20000);
-
 /* ---------- reviews and rating ---------- */
 const showQ = () => { const [n, t, w] = RV[qi]; $('q').textContent = t; $('qw').textContent = w; $('qs').style.setProperty('--w', n * 20 + '%'); $('qs').setAttribute('aria-label', n + ' out of 5 stars'); };
 $('qn').onclick = () => { qi = (qi + 1) % RV.length; showQ(); }; showQ();
@@ -366,5 +337,5 @@ const paint = n => N.forEach(i => $('s' + i).classList.toggle('f', i <= n));
 const rate = i => { mark = mark === i ? 0 : i; markAt = now; paint(mark); $('said').textContent = SAY[mark]; $('official').textContent = mark ? 'Make it official' : 'Read every review'; kick(); };
 N.forEach(i => { const b = $('s' + i); b.onclick = () => rate(i); b.onpointerenter = () => paint(i); b.onpointerleave = () => paint(mark); }); $('said').textContent = SAY[0];
 const stats = f => { avg = f.average; SAY[0] = `${f.ratings} ratings, ${f.reviews} reviews. Your turn. Be reasonable.`; $('avg').textContent = avg.toFixed(1); if (!mark) $('said').textContent = SAY[0]; };
-count(); load();
+fetch('/api/home').then(r => r.ok ? r.json() : null).then(d => { if (d && d.film && d.film.ratings) stats(d.film); }).catch(() => {});
 }
