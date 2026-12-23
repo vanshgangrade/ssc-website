@@ -237,7 +237,7 @@ class Block {
   }
   frame(t) {
     this.size(); const { W, H, D, C, R, x, y, h, lo, lg, th, rn, im, g } = this, S = this.scenes;
-    const i = Math.min(S.length - 2, Math.floor(this.s)), f = this.s - i, k = clamp((f - .3) / .4), A = S[i], B = S[i + 1], d = [], hd = [];
+    const i = Math.min(S.length - 2, Math.floor(this.s)), f = this.s - i, k = clamp((f - .25) / .5), A = S[i], B = S[i + 1], d = [], hd = [];
     for (const c in clips) { const v = clips[c].v, go = Math.abs(c - this.s) < .75 && !calm.matches; if (go) clips[c].loop(); if (go && v.paused) v.play().catch(() => {}); else if (!go && !v.paused) v.pause(); }
     [A, B].forEach((s, n) => { if (n ? k > 0 : k < 1) { lg[n].clearRect(0, 0, C, R); const c = clips[i + n]; if (c && c.ok) { c.bars(); c.draw(lg[n], C, R, (W - x * 2) / h); hd[n] = c; } else s.draw(lg[n], C, R, t); d[n] = lg[n].getImageData(0, 0, C, R).data; } });
     const o = im.data, intro = this.intro ? 1 : clamp((t - this.t0) / 1.5), q = t - this.cutAt, dark = q < 4;
@@ -279,25 +279,38 @@ const main = new Block($('block'), $('show'), SHOW);
 main.intro = calm.matches;
 for (const [id, sc] of [['ballot', ballot], ['reviews', shout]]) $(id).style.top = `calc((100% - 100svh) * ${SHOW.indexOf(sc) / (SHOW.length - 1)})`;
 
-/* one scroll, one scene: the page settles on each stop and says what is next */
-const STOPS = ['Title', 'Catch Me If You Can', 'Obsession', 'Ramayana', 'Drishyam', 'Mirzapur', 'the ballot', 'the winner', 'the reviews', 'the rating', 'the end', 'lights out'];
-const go = i => { const top = main.host.offsetTop + i * main.cv.clientHeight; scrollTo({ top, behavior: calm.matches || Math.abs(i - main.a) > 1 ? 'auto' : 'smooth' }); };
-STOPS.forEach((n, i) => { const m = document.createElement('span'), b = document.createElement('button'); m.className = 'stop'; m.style.top = `calc(100% / ${STOPS.length} * ${i})`; main.host.prepend(m); b.type = 'button'; b.setAttribute('aria-label', n); b.title = n[0].toUpperCase() + n.slice(1); b.onclick = () => go(i); $('rail').append(b); });
-$('cue').onclick = () => go(main.a + 1);
-main.onstop = a => { const c = $('cue'); c.hidden = a === STOPS.length - 1; c.classList.toggle('first', !a); if (!c.hidden) c.firstElementChild.textContent = a ? 'Next: ' + STOPS[a + 1] : 'Scroll to start'; [...$('rail').children].forEach((b, i) => i === a ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')); };
-
-/* wheel and trackpad: one gesture moves one scene, however hard the flick. Fingers get the browser's own snapping as well */
-let spun = 0, went = -9e9, size = 0;
+/* Scrolling changes the windows, a few at a time, both ways. Around each stop there is a stretch where the
+   picture holds, and a hard flick is caught at the next stop instead of flying past it. */
+const STOPS = ['Title', 'Catch Me If You Can', 'Obsession', 'Ramayana', 'Drishyam', 'Mirzapur', 'the ballot', 'the winner', 'the reviews', 'the rating', 'the end', 'lights out'], LAST = STOPS.length - 1;
+const HOLD = .25, topOf = i => main.host.offsetTop + i / LAST * (main.host.offsetHeight - main.cv.clientHeight), at = y => (y - topOf(0)) / (topOf(1) - topOf(0));
+const nextStop = (p, dir) => clamp(dir > 0 ? Math.floor(p + HOLD) + 1 : Math.ceil(p - HOLD) - 1, 0, LAST);
+/* the button and the row of windows play the change at a watchable speed */
+let ride = 0; const halt = () => { cancelAnimationFrame(ride); ride = 0; };
+const go = i => {
+  halt(); const from = scrollY, to = topOf(i); if (calm.matches || Math.abs(at(from) - i) > 1.6) return scrollTo(0, to);
+  let t0 = 0; const step = t => { t0 = t0 || t; const k = clamp((t - t0) / 1500); scrollTo(0, from + (to - from) * ease(k)); ride = k < 1 ? requestAnimationFrame(step) : 0; }; ride = requestAnimationFrame(step);
+};
+STOPS.forEach((n, i) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', n); b.title = n[0].toUpperCase() + n.slice(1); b.onclick = () => go(i); $('rail').append(b); });
+$('cue').onclick = () => go(Math.min(LAST, main.a + 1));
+main.onstop = a => { const c = $('cue'); c.hidden = a === LAST; c.classList.toggle('first', !a); if (!c.hidden) c.firstElementChild.textContent = a ? 'Next: ' + STOPS[a + 1] : 'Scroll to start'; [...$('rail').children].forEach((b, i) => i === a ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')); };
+/* wheel and trackpad: one gesture can go as far as the next stop, then the leftover momentum is dropped */
+let last = -9e9, size = 0, way = 0, aim = 0, wall = 0, caught = 0;
 addEventListener('wheel', e => {
-  if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || !e.deltaY) return; e.preventDefault();
-  const at = e.timeStamp, d = Math.abs(e.deltaY) * (e.deltaMode ? 30 : 1), quiet = at - spun > 140, harder = d > size * 1.6 && d > 30, steady = d >= size && d >= 60; spun = at; size = d;
-  if (at - went < 650 || !(quiet || harder || (steady && at - went > 1000))) return;
-  const i = clamp(Math.round(main.pos()) + Math.sign(e.deltaY), 0, STOPS.length - 1); went = at; go(i);
+  if (e.ctrlKey || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; halt();
+  const d = e.deltaY * (e.deltaMode ? 30 : 1), n = Math.abs(d), dir = Math.sign(d), t = e.timeStamp;
+  if (t - last > 140 || dir !== way || (caught && t - caught > 450 && n > 30 && n >= size)) { way = dir; aim = scrollY; wall = topOf(nextStop(at(scrollY), dir)); caught = 0; }
+  last = t; size = n; aim += d;
+  if (caught) return e.preventDefault();
+  if ((aim - wall) * dir >= 0) { e.preventDefault(); caught = t; scrollTo(0, wall); }
 }, { passive: false });
-/* a short swipe counts too: without this it springs back to the same film */
-let grip = null;
-addEventListener('touchstart', e => { const p = e.touches[0]; grip = e.touches.length > 1 ? null : [p.clientX, p.clientY, Math.round(main.pos())]; }, { passive: true });
-addEventListener('touchend', e => { if (!grip || e.touches.length) return; const p = e.changedTouches[0], dx = p.clientX - grip[0], dy = p.clientY - grip[1], to = clamp(grip[2] - Math.sign(dy), 0, STOPS.length - 1); grip = null; if (Math.abs(dy) > 36 && Math.abs(dy) > Math.abs(dx) * 1.2) setTimeout(() => go(to), 30); }, { passive: true });
+/* fingers: the drag is free, only the glide after letting go is caught */
+let glide = null, idle = 0;
+addEventListener('touchstart', () => { halt(); glide = null; }, { passive: true });
+addEventListener('touchend', e => { if (!e.touches.length) glide = { y: scrollY, p: main.pos() }; }, { passive: true });
+addEventListener('scroll', () => {
+  if (!glide || ride) return; const dir = Math.sign(scrollY - glide.y); if (!dir) return; const y = topOf(nextStop(glide.p, dir));
+  if ((scrollY - y) * dir >= 0) { glide = null; scrollTo(0, y); } else { clearTimeout(idle); idle = setTimeout(() => { glide = null; }, 250); }
+}, { passive: true });
 
 let now = calm.matches ? 2.2 : 0, prev = 0, id = 0;
 const loop = ms => { id = 0; const dt = Math.min(.05, (ms - prev) / 1000 || 0); prev = ms; if (document.hidden) return; if (!calm.matches) now += dt; let on = false; for (const b of live) on = b.tick(dt, now) || on; if (on && !calm.matches) kick(); };
