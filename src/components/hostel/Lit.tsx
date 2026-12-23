@@ -32,13 +32,11 @@ export default function Lit({ poster, clip, alt }: { poster?: string; clip?: Cli
   const panes = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
   const moving = !!clip && !failed;
-  const src = moving ? clip.src : null;
-  const focus = clip?.x ?? 0.5;
 
   useEffect(() => {
     const cv = panes.current;
     const host = root.current;
-    if (!src || !cv || !host) return;
+    if (!moving || !cv || !host) return;
     const g = cv.getContext("2d")!;
     const tiny = document.createElement("canvas");
     tiny.width = COLS;
@@ -47,12 +45,9 @@ export default function Lit({ poster, clip, alt }: { poster?: string; clip?: Cli
     t.imageSmoothingQuality = "high";
     t.filter = "saturate(1.15) contrast(1.06) brightness(1.12)";
 
-    // Crop to 2:3 around the focus, shrink to one pixel per window, then blow it up again.
-    const show = (from: CanvasImageSource, fw: number, fh: number) => {
-      const w = Math.min(fw, (fh * 2) / 3);
-      const h = (w * 3) / 2;
-      const x = Math.min(fw - w, Math.max(0, fw * focus - w / 2));
-      t.drawImage(from, x, (fh - h) / 2, w, h, 0, 0, COLS, ROWS);
+    // Shrink part of a picture to one pixel per window, then blow it up again.
+    const show = (from: CanvasImageSource, x: number, y: number, w: number, h: number) => {
+      t.drawImage(from, x, y, w, h, 0, 0, COLS, ROWS);
       g.imageSmoothingEnabled = false;
       g.drawImage(tiny, 0, 0, W, H);
       g.drawImage(frames(), 0, 0);
@@ -60,31 +55,83 @@ export default function Lit({ poster, clip, alt }: { poster?: string; clip?: Cli
     };
 
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const video = document.createElement("video");
-    Object.assign(video, { muted: true, loop: true, playsInline: true, preload: "auto" });
+    let source: { load(): void; play(): void; pause(): void; draw(ms: number): void; drop(): void };
+    if ("sheet" in clip) {
+      const img = new Image();
+      let ready = false;
+      let shown = -1;
+      const draw = (ms: number) => {
+        const i = Math.floor((ms / 1000) * clip.fps) % clip.count;
+        if (!ready || i === shown) return;
+        shown = i;
+        const w = img.naturalWidth / clip.cols;
+        const h = img.naturalHeight / Math.ceil(clip.count / clip.cols);
+        show(img, (i % clip.cols) * w, Math.floor(i / clip.cols) * h, w, h);
+      };
+      img.onload = () => {
+        ready = true;
+        draw(0);
+      };
+      img.onerror = () => setFailed(true);
+      source = {
+        load: () => {
+          if (!img.src) img.src = clip.sheet;
+        },
+        play: () => {},
+        pause: () => {},
+        draw,
+        drop: () => {
+          img.onload = img.onerror = null;
+        },
+      };
+    } else {
+      const video = document.createElement("video");
+      Object.assign(video, { muted: true, loop: true, playsInline: true, preload: "auto" });
+      let last = -99;
+      const draw = (ms: number) => {
+        if (ms - last < 45 || video.readyState < 2) return;
+        last = ms;
+        // Crop to 2:3 around the focus.
+        const [fw, fh] = [video.videoWidth, video.videoHeight];
+        const w = Math.min(fw, (fh * 2) / 3);
+        const h = (w * 3) / 2;
+        show(video, Math.min(fw - w, Math.max(0, fw * clip.x - w / 2)), (fh - h) / 2, w, h);
+      };
+      video.onloadeddata = () => draw(performance.now());
+      video.onerror = () => setFailed(true);
+      source = {
+        load: () => {
+          if (!video.src) video.src = clip.src;
+        },
+        play: () => void video.play().catch(() => {}),
+        pause: () => video.pause(),
+        draw,
+        drop: () => {
+          video.onerror = null;
+          video.pause();
+          video.removeAttribute("src");
+          video.load();
+        },
+      };
+    }
+
     let raf = 0;
-    let last = 0;
-    let seen = false;
     const step = (ms: number) => {
-      raf = seen && !calm ? requestAnimationFrame(step) : 0;
-      if (ms - last < 45 || video.readyState < 2) return;
-      last = ms;
-      show(video, video.videoWidth, video.videoHeight);
+      raf = requestAnimationFrame(step);
+      source.draw(ms);
     };
-    video.onloadeddata = () => show(video, video.videoWidth, video.videoHeight);
-    video.onerror = () => setFailed(true);
     // Clips load only when their film is about to be seen, and stop when it is not.
     const io = new IntersectionObserver(
       ([e]) => {
-        seen = e.isIntersecting;
+        cancelAnimationFrame(raf);
+        if (!e.isIntersecting) return source.pause();
         // On data saver or 2G the poster stands in for the clip.
         const net = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
         if (net?.saveData || /2g/.test(net?.effectiveType ?? "")) return setFailed(true);
-        if (!seen) return video.pause();
-        if (!video.src) video.src = src;
+        source.load();
         if (calm) return;
-        video.play().catch(() => {});
-        if (!raf) raf = requestAnimationFrame(step);
+        source.play();
+        raf = requestAnimationFrame(step);
       },
       { rootMargin: "300px 0px" },
     );
@@ -92,20 +139,17 @@ export default function Lit({ poster, clip, alt }: { poster?: string; clip?: Cli
     return () => {
       cancelAnimationFrame(raf);
       io.disconnect();
-      video.onerror = null;
-      video.pause();
-      video.removeAttribute("src");
-      video.load();
+      source.drop();
     };
-  }, [src, focus]);
+  }, [clip, moving]);
 
   return (
     <span className="hb-poster" ref={root} role="img" aria-label={alt || undefined} aria-hidden={!alt || undefined}>
       {moving ? (
         <canvas ref={panes} width={W} height={H} />
       ) : (
-        // eslint-disable-next-line @next/next/no-img-element -- posters are data: URIs, which next/image can't optimize
-        poster && <img src={poster} alt="" />
+        // eslint-disable-next-line @next/next/no-img-element -- already sized and cached for this page (/api/posters), or a data: URI in the admin preview
+        poster && <img src={poster} alt="" loading="lazy" decoding="async" />
       )}
     </span>
   );

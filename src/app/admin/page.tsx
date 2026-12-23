@@ -12,6 +12,8 @@ import PaginatedEmailLogs from "./_components/PaginatedEmailLogs";
 import ExportButton from "./_components/ExportButton";
 import VotersExport from "./_components/VotersExport";
 import EmailTester from "./_components/EmailTester";
+import { clipSelect, toSheetClip } from "@/lib/movies";
+import "@/components/hostel/hostel.css";
 import "./admin.css";
 
 export default async function AdminPage({
@@ -49,7 +51,7 @@ export default async function AdminPage({
         })
       : Promise.resolve([]),
     selectedPoll
-      ? prisma.movie.findMany({ where: { pollId: selectedPoll.id }, orderBy: { order: "asc" } })
+      ? prisma.movie.findMany({ where: { pollId: selectedPoll.id }, orderBy: { order: "asc" }, include: { clip: clipSelect } })
       : Promise.resolve([]),
     prisma.recommendation.findMany({
       include: { user: { select: { email: true, name: true } } },
@@ -77,7 +79,7 @@ export default async function AdminPage({
       <div className="admin-header">
         <div>
           <p className="admin-eyebrow">Silver Screen Club</p>
-          <h1>Admin — Polls</h1>
+          <h1>Admin</h1>
         </div>
         <div className="admin-header-actions">
           <ForceSignOutButton />
@@ -146,8 +148,8 @@ export default async function AdminPage({
           </section>
 
           <section className="admin-card">
-            <h2>Movies</h2>
-            <MovieManager key={selectedPoll.id} pollId={selectedPoll.id} initialMovies={movies} />
+            <h2>Films</h2>
+            <MovieManager key={selectedPoll.id} pollId={selectedPoll.id} initialMovies={movies.map(({ clip, ...m }) => ({ ...m, clip: toSheetClip(m.id, clip) }))} />
           </section>
 
           <section className="admin-card">

@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
       },
       // The landing page used to live here; it is now the home page.
       { source: "/club", destination: "/", permanent: false },
+      // Where the current voting page was tried out before it moved to /vote.
+      { source: "/vote/new", destination: "/vote", permanent: false },
     ];
   },
   // The club's landing page is a single static file in public/club/, served as the home page.

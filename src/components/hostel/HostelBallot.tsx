@@ -3,13 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { signIn, signOut } from "next-auth/react";
+import { parseDetails, shortNote } from "@/lib/filmDetails";
+import type { SheetClip } from "@/lib/movies";
 import { clipFor } from "./clips";
 import Lit from "./Lit";
 import { Wall } from "./wall";
 import "./hostel.css";
 
 type Session = { email: string; name: string | null } | null;
-export type HostelFilm = { id: string; name: string; meta: string; tagline: string };
+export type HostelFilm = { id: string; name: string; meta: string; tagline: string; poster: string; clip?: SheetClip };
 type Results = { total: number; counts: Record<string, number> };
 type Css = CSSProperties & Record<`--${string}`, string | number>;
 
@@ -32,7 +34,6 @@ export default function HostelBallot({
   displayFont: string;
 }) {
   const [results, setResults] = useState<Results | null>(null);
-  const [posters, setPosters] = useState<Record<string, string>>({});
   const [myVote, setMyVote] = useState<string | null>(null);
   const [pollOpen, setPollOpen] = useState(initialPollOpen);
   const [pending, setPending] = useState<string | null>(null);
@@ -49,7 +50,7 @@ export default function HostelBallot({
 
   const closed = !pollOpen || left === "";
   const films = useMemo(
-    () => movies.map((m, i) => ({ ...m, ...parseTagline(m.tagline), clip: clipFor(m.name), color: COLORS[i % COLORS.length], votes: results?.counts[m.id] ?? 0 })),
+    () => movies.map((m, i) => ({ ...m, ...parseDetails(m.tagline), clip: m.clip ?? clipFor(m.name), color: COLORS[i % COLORS.length], votes: results?.counts[m.id] ?? 0 })),
     [movies, results],
   );
   const total = results?.total ?? 0;
@@ -83,16 +84,6 @@ export default function HostelBallot({
       document.removeEventListener("visibilitychange", tick);
     };
   }, [refresh]);
-
-  // Posters are large data: URIs, so they arrive after the page is already usable.
-  useEffect(() => {
-    fetch("/api/movies")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { movies: { id: string; posterUrl: string }[] } | null) => {
-        if (d) setPosters(Object.fromEntries(d.movies.map((m) => [m.id, m.posterUrl])));
-      })
-      .catch(() => {});
-  }, []);
 
   useEffect(() => {
     if (!session) return;
@@ -268,14 +259,14 @@ export default function HostelBallot({
                     onPointerEnter={() => setHot(i)}
                     onPointerLeave={() => setHot(-1)}
                   >
-                    <Lit poster={posters[f.id]} clip={f.clip} alt={`${f.name}`} />
+                    <Lit poster={f.poster} clip={f.clip} alt={`${f.name}`} />
                     <div className="hb-about">
                       <h3>{f.name}</h3>
                       <p className="hb-meta">{f.meta.replace(/\s*·\s*/g, ", ")}</p>
                       <p className="hb-meta">
                         {f.imdb && <>IMDb {f.imdb}</>}
                         {f.imdb && f.note && <br />}
-                        {f.note}
+                        {shortNote(f.note)}
                       </p>
                     </div>
                     {f.blurb && <p className="hb-blurb">{f.blurb}</p>}
@@ -313,7 +304,7 @@ export default function HostelBallot({
           <p className="tk-in">Your vote is in. Here is your ticket.</p>
           <div className="tk" style={{ "--c": mine.color } as Css}>
             <div className="tk-main">
-              <Lit poster={posters[mine.id]} alt="" />
+              <Lit poster={mine.poster} alt="" />
               <div>
                 <p className="tk-top">
                   <span>Silver Screen Club</span>
@@ -388,21 +379,6 @@ function Barcode({ seed }: { seed: string }) {
       ))}
     </svg>
   );
-}
-
-// Taglines on the ballot read like "[English subtitles will be available] Imdb: 8.2/10 A science teacher…".
-function parseTagline(tagline: string) {
-  let blurb = tagline.trim();
-  const note = /^\[([^\]]+)\]\s*/.exec(blurb);
-  if (note) blurb = blurb.slice(note[0].length);
-  const imdb = /imdb\s*:?\s*([\d.]+)\s*(?:\/\s*10)?/i.exec(blurb);
-  if (imdb) blurb = blurb.replace(imdb[0], "").trim();
-  const said = note?.[1].trim().toLowerCase();
-  return {
-    blurb,
-    imdb: imdb?.[1] ?? null,
-    note: !said ? null : said.includes("subtitle") ? (/not be|^no\b/.test(said) ? "No English subtitles" : "English subtitles") : note![1].trim(),
-  };
 }
 
 /** Time left as text; "" once it has passed; null when there is no deadline. */

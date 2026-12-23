@@ -10,8 +10,8 @@ function base64Size(dataUri: string): number {
 export const movieInputSchema = z.object({
   pollId: z.string().min(1, "Poll is required"),
   name: z.string().trim().min(1, "Name is required").max(120),
-  meta: z.string().trim().min(1, "Meta is required").max(120),
-  tagline: z.string().trim().min(1, "Tagline is required").max(400),
+  meta: z.string().trim().min(1, "Genre and year are required").max(120),
+  tagline: z.string().trim().min(1, "A description is required").max(1200, "The description is too long"),
   posterUrl: z
     .string()
     .min(1, "Poster is required")
@@ -22,4 +22,12 @@ export const movieInputSchema = z.object({
       message: "Poster image is too large (max 3MB)",
     }),
   order: z.number().int().optional(),
+});
+
+// ~2.6MB: comfortably under Vercel's 4.5MB request limit. A 10 second clip is usually 200-500KB.
+export const clipInputSchema = z.object({
+  data: z.string().startsWith("data:image/jpeg;base64,", "Clip is not in the expected format").max(3_600_000, "Clip is too large"),
+  cols: z.number().int().min(1).max(24),
+  count: z.number().int().min(2).max(150),
+  fps: z.number().min(1).max(30),
 });

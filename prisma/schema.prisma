@@ -109,6 +109,20 @@ model Movie {
 
   poll  Poll   @relation(fields: [pollId], references: [id], onDelete: Cascade)
   votes Vote[]
+  clip  MovieClip?
+}
+
+// A short loop for the voting page, stored as one JPEG holding every frame in a grid
+// (see src/lib/clipSheet.ts). Separate from Movie so film queries never load it by accident.
+model MovieClip {
+  movieId   String   @id
+  data      String   @db.Text
+  cols      Int
+  count     Int
+  fps       Float
+  updatedAt DateTime @updatedAt
+
+  movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
 }
 
 // One row per (user, poll) pair, enforced by the unique constraint below —

@@ -1,205 +1,362 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import type { MovieDTO } from "@/lib/movies";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Lit from "@/components/hostel/Lit";
+import { clipFor } from "@/components/hostel/clips";
+import { MAX_SECONDS, makeSheet, posterFrom, readClip, readPhoto, type ClipFrames } from "@/lib/clipSheet";
+import { composeDetails, parseDetails, shortNote } from "@/lib/filmDetails";
+import type { MovieDTO, SheetClip } from "@/lib/movies";
 
-type EditableMovie = MovieDTO;
+export type EditableMovie = MovieDTO & { clip?: SheetClip };
 
-const emptyForm = { name: "", meta: "", tagline: "", posterUrl: "" };
+const emptyForm = { name: "", meta: "", imdb: "", note: "", blurb: "", posterUrl: "" };
+const SUBTITLES = ["English subtitles will be available", "English subtitles will not be available"];
 
-function readFileAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
+async function send(url: string, method: string, body?: unknown) {
+  const res = await fetch(url, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
   });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || (res.status === 413 ? "That file is too large to save." : "Could not save. Try again."));
+  return data;
 }
 
-export default function MovieManager({
-  pollId,
-  initialMovies,
-}: {
-  pollId: string;
-  initialMovies: EditableMovie[];
-}) {
+export default function MovieManager({ pollId, initialMovies }: { pollId: string; initialMovies: EditableMovie[] }) {
   const [movies, setMovies] = useState(initialMovies);
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [savedClip, setSavedClip] = useState<SheetClip | undefined>();
+  // A clip chosen but not saved yet, and how it is being cut.
+  const [picked, setPicked] = useState<{ file: File; frames: ClipFrames } | null>(null);
+  const [slide, setSlide] = useState(0.5);
+  const [start, setStart] = useState(0);
+  const [reading, setReading] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
   const [cropping, setCropping] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
 
-  function resetForm() {
-    setCropping(false);
+  const sheet = useMemo(() => (picked ? makeSheet(picked.frames, slide) : null), [picked, slide]);
+  const clip = useMemo(
+    () => (sheet ? { sheet: sheet.data, cols: sheet.cols, count: sheet.count, fps: sheet.fps } : (savedClip ?? (form.name.trim() ? clipFor(form.name) : undefined))),
+    [sheet, savedClip, form.name],
+  );
+  const builtIn = !sheet && !savedClip && !!clip;
+  const set = (part: Partial<typeof emptyForm>) => setForm((f) => ({ ...f, ...part }));
+  const working = busy || reading !== null;
+
+  function reset() {
     setForm(emptyForm);
     setEditingId(null);
-    if (fileInputRef.current) fileInputRef.current.value = "";
+    setSavedClip(undefined);
+    setPicked(null);
+    setSlide(0.5);
+    setStart(0);
+    setCropping(false);
+    setError(null);
+    if (fileInput.current) fileInput.current.value = "";
   }
 
   function startEdit(movie: EditableMovie) {
-    setCropping(false);
+    reset();
+    setDone(null);
     setEditingId(movie.id);
-    setForm({ name: movie.name, meta: movie.meta, tagline: movie.tagline, posterUrl: movie.posterUrl });
-    if (fileInputRef.current) fileInputRef.current.value = "";
+    setSavedClip(movie.clip);
+    setForm({ name: movie.name, meta: movie.meta, posterUrl: movie.posterUrl, ...parseDetails(movie.tagline) });
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  async function onFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 3 * 1024 * 1024) {
-      setError("Poster image is too large (max 3MB).");
-      return;
-    }
+  async function readMoving(file: File, from: number) {
+    setReading(0);
+    const frames = await readClip(file, from, setReading);
+    if (frames) setPicked({ file, frames });
+    return frames;
+  }
+
+  // One box takes everything: moving pictures become the clip, still ones become the poster.
+  async function take(files: FileList | null) {
+    if (!files?.length || working) return;
     setError(null);
-    const dataUrl = await readFileAsDataUrl(file);
-    setForm((f) => ({ ...f, posterUrl: dataUrl }));
-    setCropping(false);
+    setDone(null);
+    try {
+      for (const file of Array.from(files)) {
+        if (file.size > 80 * 1024 * 1024) throw new Error(`${file.name} is over 80MB. Trim it first; only ${MAX_SECONDS} seconds are used.`);
+        const mayMove = file.type.startsWith("video/") || /gif|webp|apng/.test(file.type);
+        if (!mayMove && !file.type.startsWith("image/")) throw new Error(`${file.name} isn’t a photo, GIF or video.`);
+        if (mayMove) {
+          setStart(0);
+          setSlide(0.5);
+          // A webp is usually a photo, so not being able to look for movement in one is fine.
+          const moved = await readMoving(file, 0).catch((e) => {
+            if (file.type === "image/webp") return null;
+            throw e;
+          });
+          if (moved) continue;
+        }
+        const photo = await readPhoto(file);
+        set({ posterUrl: photo.url });
+        setCropping(Math.abs(photo.ratio - 2 / 3) > 0.03);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "That file couldn’t be opened.");
+    } finally {
+      setReading(null);
+      if (fileInput.current) fileInput.current.value = "";
+    }
+  }
+
+  async function changeStart(from: number) {
+    if (!picked) return;
+    setError(null);
+    try {
+      await readMoving(picked.file, from);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "That file couldn’t be opened.");
+    } finally {
+      setReading(null);
+    }
+  }
+
+  async function removeClip() {
+    if (picked) return setPicked(null);
+    if (!editingId || !savedClip || !confirm("Remove this clip? The poster will show instead.")) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await send(`/api/admin/movies/${editingId}/clip`, "DELETE");
+      setSavedClip(undefined);
+      setMovies((prev) => prev.map((m) => (m.id === editingId ? { ...m, clip: undefined } : m)));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not remove the clip.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-
-    if (!form.name.trim() || !form.meta.trim() || !form.tagline.trim() || !form.posterUrl) {
-      setError("All fields, including a poster, are required.");
-      return;
-    }
+    setDone(null);
+    if (!form.posterUrl && !picked) return setError("Add a photo, GIF or video of the film.");
+    if (cropping) return setError("Finish cropping the poster first.");
+    const posterUrl = form.posterUrl || posterFrom(picked!.frames, slide);
+    const body = { name: form.name, meta: form.meta, tagline: composeDetails(form), posterUrl };
 
     setBusy(true);
+    let saved: EditableMovie | null = null;
     try {
-      const url = editingId ? `/api/admin/movies/${editingId}` : "/api/admin/movies";
-      const res = await fetch(url, {
-        method: editingId ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(editingId ? form : { ...form, pollId }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Save failed");
-
-      if (editingId) {
-        setMovies((prev) => prev.map((m) => (m.id === editingId ? data.movie : m)));
-      } else {
-        setMovies((prev) => [...prev, data.movie]);
+      const { movie } = await send(editingId ? `/api/admin/movies/${editingId}` : "/api/admin/movies", editingId ? "PATCH" : "POST", editingId ? body : { ...body, pollId });
+      const film: EditableMovie = { ...movie, clip: savedClip };
+      saved = film;
+      setMovies((prev) => (prev.some((m) => m.id === film.id) ? prev.map((m) => (m.id === film.id ? film : m)) : [...prev, film]));
+      if (sheet) {
+        const { clip: stored } = await send(`/api/admin/movies/${film.id}/clip`, "PUT", sheet);
+        setMovies((prev) => prev.map((m) => (m.id === film.id ? { ...m, clip: stored } : m)));
       }
-      resetForm();
+      reset();
+      setDone(`${film.name} is saved.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Save failed");
+      // If only the clip failed, the film exists now: keep editing it, so trying again doesn’t add it twice.
+      if (saved && !editingId) {
+        setEditingId(saved.id);
+        set({ posterUrl });
+      }
+      const why = err instanceof Error ? err.message : "Could not save. Try again.";
+      setError(saved ? `The film is saved, but its clip isn’t. ${why}` : why);
     } finally {
       setBusy(false);
     }
   }
 
-  async function remove(id: string) {
-    if (!confirm("Delete this movie? Any votes for it will be deleted too.")) return;
+  async function remove(movie: EditableMovie) {
+    if (!confirm(`Delete ${movie.name}? Any votes for it will be deleted too. This can’t be undone.`)) return;
     setBusy(true);
     setError(null);
+    setDone(null);
     try {
-      const res = await fetch(`/api/admin/movies/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Delete failed");
-      setMovies((prev) => prev.filter((m) => m.id !== id));
-      if (editingId === id) resetForm();
+      await send(`/api/admin/movies/${movie.id}`, "DELETE");
+      setMovies((prev) => prev.filter((m) => m.id !== movie.id));
+      if (editingId === movie.id) reset();
     } catch {
-      setError("Could not delete movie.");
+      setError("Could not delete the film. Try again.");
     } finally {
       setBusy(false);
     }
   }
+
+  const notes = form.note && !SUBTITLES.some((n) => n.toLowerCase() === form.note.toLowerCase()) ? [...SUBTITLES, form.note] : SUBTITLES;
 
   return (
     <div className="movie-manager">
       <div className="movie-list">
         {movies.map((m) => (
           <div className="movie-row" key={m.id}>
-            <Image_ src={m.posterUrl} alt={m.name} />
+            {/* eslint-disable-next-line @next/next/no-img-element -- admin-uploaded data: URIs, not a static asset */}
+            <img src={m.posterUrl} alt="" className="movie-poster-preview" />
             <div className="movie-row-info">
               <p className="movie-row-name">{m.name}</p>
               <p className="movie-row-meta">{m.meta}</p>
+              <p className="movie-row-meta">{m.clip ? "Plays its clip" : clipFor(m.name) ? "Plays the clip that came with the site" : "Poster only"}</p>
             </div>
             <div className="movie-row-actions">
-              <button className="admin-btn admin-btn-ghost" onClick={() => startEdit(m)}>
+              <button className="admin-btn admin-btn-ghost" onClick={() => startEdit(m)} disabled={working}>
                 Edit
               </button>
-              <button className="admin-btn admin-btn-danger" onClick={() => remove(m.id)} disabled={busy}>
+              <button className="admin-btn admin-btn-danger" onClick={() => remove(m)} disabled={working}>
                 Delete
               </button>
             </div>
           </div>
         ))}
-        {movies.length === 0 && <p className="admin-empty">No movies yet, add one below.</p>}
+        {movies.length === 0 && <p className="admin-empty">No films in this poll yet. Add the first one below.</p>}
       </div>
 
-      <form className="movie-form" onSubmit={submit}>
-        <h3>{editingId ? "Edit movie" : "Add movie"}</h3>
-        <label>
-          Name
-          <input
-            value={form.name}
-            onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-            placeholder="Mission: Impossible — Fallout"
-          />
-        </label>
-        <label>
-          Meta (genre · year)
-          <input
-            value={form.meta}
-            onChange={(e) => setForm((f) => ({ ...f, meta: e.target.value }))}
-            placeholder="Action · Espionage · 2018"
-          />
-        </label>
-        <label>
-          Tagline
-          <textarea
-            value={form.tagline}
-            onChange={(e) => setForm((f) => ({ ...f, tagline: e.target.value }))}
-            rows={3}
-          />
-        </label>
-        <label>
-          Poster image
-          <input type="file" accept="image/*" ref={fileInputRef} onChange={onFileChange} />
-        </label>
-        {form.posterUrl && !cropping && (
-          <>
-            <Image_ src={form.posterUrl} alt="Poster preview" large />
-            <button type="button" className="admin-btn admin-btn-ghost" onClick={() => setCropping(true)}>
-              Crop poster
-            </button>
-          </>
-        )}
-        {form.posterUrl && cropping && (
-          <PosterCropper
-            src={form.posterUrl}
-            onCancel={() => setCropping(false)}
-            onApply={(dataUrl) => {
-              setForm((f) => ({ ...f, posterUrl: dataUrl }));
-              setCropping(false);
+      <form className="film-form" onSubmit={submit} ref={formRef}>
+        <h3>{editingId ? `Edit ${form.name || "film"}` : "Add a film"}</h3>
+
+        <div className="film-fields">
+          <label
+            className={over ? "film-drop over" : "film-drop"}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setOver(true);
             }}
-            onError={setError}
-          />
-        )}
+            onDragLeave={() => setOver(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setOver(false);
+              void take(e.dataTransfer.files);
+            }}
+          >
+            <b>{reading !== null ? `Reading the clip, ${Math.round(reading * 100)}%` : "Add a photo, GIF or video"}</b>
+            <span>Drop it here or click to choose. A photo becomes the poster. A GIF or video plays on a loop, up to {MAX_SECONDS} seconds, without sound.</span>
+            <input type="file" accept="image/*,video/*" multiple ref={fileInput} disabled={working} onChange={(e) => void take(e.target.files)} />
+          </label>
 
-        {error && <p className="admin-error">{error}</p>}
+          <label>
+            Film name
+            <input type="text" required maxLength={120} value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder="Project Hail Mary" />
+          </label>
+          <label>
+            Genre and year
+            <input type="text" required maxLength={120} value={form.meta} onChange={(e) => set({ meta: e.target.value })} placeholder="Sci-Fi · Adventure · 2026" />
+          </label>
+          <div className="film-pair">
+            <label>
+              IMDb rating
+              <input type="text" inputMode="decimal" pattern="(10|[0-9])([.][0-9])?" title="A number from 0 to 10, like 8.2" value={form.imdb} onChange={(e) => set({ imdb: e.target.value.trim() })} placeholder="8.2" />
+            </label>
+            <label>
+              Subtitles
+              <select value={notes.find((n) => n.toLowerCase() === form.note.toLowerCase()) ?? ""} onChange={(e) => set({ note: e.target.value })}>
+                <option value="">Don’t mention</option>
+                {notes.map((n) => (
+                  <option key={n} value={n}>
+                    {shortNote(n)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <label>
+            Description
+            <textarea required rows={5} maxLength={1000} value={form.blurb} onChange={(e) => set({ blurb: e.target.value })} placeholder="Two or three sentences to help people choose." />
+          </label>
+        </div>
 
-        <div className="movie-form-actions">
-          <button className="admin-btn" type="submit" disabled={busy}>
-            {busy ? "Saving…" : editingId ? "Save changes" : "Add movie"}
-          </button>
-          {editingId && (
-            <button type="button" className="admin-btn admin-btn-ghost" onClick={resetForm}>
-              Cancel
-            </button>
+        <div className="film-preview">
+          <p className="film-preview-title">What voters see</p>
+          {cropping ? (
+            <PosterCropper
+              src={form.posterUrl}
+              onCancel={() => setCropping(false)}
+              onApply={(posterUrl) => {
+                set({ posterUrl });
+                setCropping(false);
+              }}
+              onError={setError}
+            />
+          ) : (
+            <>
+              <Lit key={clip && "sheet" in clip ? clip.sheet.length + clip.sheet.slice(-40) : clip?.src} poster={form.posterUrl || undefined} clip={clip} alt="Preview" />
+              {picked && (
+                <>
+                  <label>
+                    Slide the frame left or right
+                    <input type="range" min={0} max={1} step={0.02} value={slide} onChange={(e) => setSlide(Number(e.target.value))} />
+                  </label>
+                  {picked.file.type.startsWith("video/") && picked.frames.seconds > MAX_SECONDS && (
+                    <label>
+                      Start at {Math.floor(start / 60)}:{String(Math.floor(start % 60)).padStart(2, "0")}
+                      <input
+                        type="range"
+                        min={0}
+                        max={Math.floor(picked.frames.seconds - MAX_SECONDS)}
+                        step={1}
+                        value={start}
+                        disabled={working}
+                        onChange={(e) => setStart(Number(e.target.value))}
+                        onPointerUp={() => void changeStart(start)}
+                        onKeyUp={() => void changeStart(start)}
+                      />
+                    </label>
+                  )}
+                </>
+              )}
+              {builtIn && <p className="film-hint">This clip came with the site. Upload another to replace it.</p>}
+              <div className="movie-form-actions">
+                {(picked || savedClip) && (
+                  <button type="button" className="admin-btn admin-btn-ghost" onClick={removeClip} disabled={working}>
+                    {picked ? "Discard new clip" : "Remove clip"}
+                  </button>
+                )}
+                {form.posterUrl && (
+                  <button type="button" className="admin-btn admin-btn-ghost" onClick={() => setCropping(true)} disabled={working}>
+                    Crop poster
+                  </button>
+                )}
+              </div>
+              {form.posterUrl && clip && (
+                <div className="film-poster-note">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- admin-uploaded data: URI */}
+                  <img src={form.posterUrl} alt="" className="movie-poster-preview" />
+                  <p className="film-hint">The poster shows on the ticket, and on very slow connections.</p>
+                </div>
+              )}
+            </>
           )}
+        </div>
+
+        <div className="film-save">
+          {error && (
+            <p className="admin-error" role="alert">
+              {error}
+            </p>
+          )}
+          {done && (
+            <p className="film-done" role="status">
+              {done}
+            </p>
+          )}
+          <div className="movie-form-actions">
+            <button className="admin-btn" type="submit" disabled={working}>
+              {busy ? "Saving…" : editingId ? "Save changes" : "Add film"}
+            </button>
+            {(editingId || form.name || form.posterUrl || picked) && (
+              <button type="button" className="admin-btn admin-btn-ghost" onClick={reset} disabled={working}>
+                {editingId ? "Cancel" : "Clear"}
+              </button>
+            )}
+          </div>
         </div>
       </form>
     </div>
   );
-}
-
-function Image_({ src, alt, large }: { src: string; alt: string; large?: boolean }) {
-  // eslint-disable-next-line @next/next/no-img-element -- arbitrary admin-uploaded data: URIs, not a static asset
-  return <img src={src} alt={alt} className={large ? "movie-poster-preview-lg" : "movie-poster-preview"} />;
 }
 
 const FRAME_W = 240;
