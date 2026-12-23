@@ -235,23 +235,22 @@ class Block {
   }
   frame(t) {
     this.size(); const { W, H, D, C, R, x, y, h, lo, lg, th, rn, im, g } = this, S = this.scenes;
-    const i = Math.min(S.length - 2, Math.floor(this.s)), f = this.s - i, k = clamp((f - .3) / .4), A = S[i], B = S[i + 1], d = [], hd = [];
+    const i = Math.min(S.length - 2, Math.floor(this.s)), f = this.s - i, k = clamp((f - .16) / .31), k2 = clamp((f - .53) / .31), A = S[i], B = S[i + 1], d = [], hd = [];
     for (const c in clips) { const v = clips[c].v, go = Math.abs(c - this.s) < .75 && !calm.matches; if (go) clips[c].loop(); if (go && v.paused) v.play().catch(() => {}); else if (!go && !v.paused) v.pause(); }
-    [A, B].forEach((s, n) => { if (n ? k > 0 : k < 1) { lg[n].clearRect(0, 0, C, R); const c = clips[i + n]; if (c && c.ok) { c.bars(); c.draw(lg[n], C, R, (W - x * 2) / h); hd[n] = c; } else s.draw(lg[n], C, R, t); d[n] = lg[n].getImageData(0, 0, C, R).data; } });
+    [A, B].forEach((s, n) => { if (n ? k2 > 0 : k < 1) { lg[n].clearRect(0, 0, C, R); const c = clips[i + n]; if (c && c.ok) { c.bars(); c.draw(lg[n], C, R, (W - x * 2) / h); hd[n] = c; } else s.draw(lg[n], C, R, t); d[n] = lg[n].getImageData(0, 0, C, R).data; } });
     const o = im.data, intro = this.intro ? 1 : clamp((t - this.t0) / 1.5), q = t - this.cutAt, dark = q < 4;
     let sr = 0, sg = 0, sb = 0;
     for (let c = 0; c < C * R; c++) {
-      const useB = k > th[c], s = useB ? d[1] : d[0], amb = (useB ? B : A).amb, p = c * 4, v = .84 + rn[c] * .22;
-      let r = 31 + rn[c] * 9, G = 24 + rn[c] * 7, b = 54 + rn[c] * 14, a = clamp((s[p + 3] / 255 - .22) / .56); if (intro < 1 && th[c] > intro) a = 0;
+      const useB = k2 > th[c], off = !useB && k > th[c], s = useB ? d[1] : d[0], amb = off ? .06 : (useB ? B : A).amb, p = c * 4, v = .84 + rn[c] * .22;
+      let r = 31 + rn[c] * 9, G = 24 + rn[c] * 7, b = 54 + rn[c] * 14, a = off ? 0 : clamp((s[p + 3] / 255 - .22) / .56); if (intro < 1 && th[c] > intro) a = 0;
       if (rn[c] < amb || (intro < 1 && rn[c] < .24 * (1 - intro))) { const e = calm.matches ? .6 : .5 + .16 * Math.sin(t * .7 + c); r = 205 * e; G = 140 * e; b = 72 * e; }
-      r = r * (1 - a) + s[p] * v * a; G = G * (1 - a) + s[p + 1] * v * a; b = b * (1 - a) + s[p + 2] * v * a;
-      if (!calm.matches && k > 0 && k < 1 && Math.abs(k - th[c]) < .018) { r *= .25; G *= .25; b *= .25; }
+      if (a) { r = r * (1 - a) + s[p] * v * a; G = G * (1 - a) + s[p + 1] * v * a; b = b * (1 - a) + s[p + 2] * v * a; }
       if (this.flip.has(c)) { if (r + G + b > 260) { r = 31; G = 24; b = 54; } else { r = 255; G = 206; b = 110; } }
       if (dark && q > th[c] * .22 && q < 1.7 + Math.floor((c % C) / (C / 6)) * .3 + th[c] * .12) { r = 17; G = 13; b = 32; }
       o[p] = r; o[p + 1] = G; o[p + 2] = b; o[p + 3] = 255; sr += r; sg += G; sb += b;
     }
     /* windows showing footage get four times the detail: two panes across, two down */
-    const fine = hd.map((c, n) => { if (!c) return null; const F = this.fine[n], M = this.mask, mg = this.mg, md = mg.createImageData(C, R); for (let j = 0; j < C * R; j++) { const p = j * 4, on = (k > th[j]) === !!n && !this.flip.has(j) && !this.heat.has(j) && !(dark && q > th[j] * .22 && q < 1.7 + Math.floor((j % C) / (C / 6)) * .3 + th[j] * .12) && !(k > 0 && k < 1 && Math.abs(k - th[j]) < .018); md.data[p + 3] = on ? 255 : 0; } mg.putImageData(md, 0, 0);
+    const fine = hd.map((c, n) => { if (!c) return null; const F = this.fine[n], M = this.mask, mg = this.mg, md = mg.createImageData(C, R); for (let j = 0; j < C * R; j++) { const p = j * 4, on = (n ? k2 > th[j] : k <= th[j]) && !this.flip.has(j) && !this.heat.has(j) && !(dark && q > th[j] * .22 && q < 1.7 + Math.floor((j % C) / (C / 6)) * .3 + th[j] * .12); md.data[p + 3] = on ? 255 : 0; } mg.putImageData(md, 0, 0);
       if (F.width !== C * 2 || F.height !== R * 2) { F.width = C * 2; F.height = R * 2; } const fg = F.getContext('2d'); fg.globalCompositeOperation = 'source-over'; fg.filter = 'contrast(1.22) saturate(1.35) brightness(1.18)'; c.draw(fg, C * 2, R * 2, (W - x * 2) / h); fg.filter = 'none'; fg.imageSmoothingEnabled = false; fg.globalCompositeOperation = 'destination-in'; fg.drawImage(M, 0, 0, C * 2, R * 2); return F; });
     for (const [c, at] of this.heat) { const a = 1 - (t - at) / 1.1; if (a <= 0) this.heat.delete(c); else { const p = c * 4; o[p] += (255 - o[p]) * a; o[p + 1] += (236 - o[p + 1]) * a; o[p + 2] += (190 - o[p + 2]) * a; } }
     lg[2].putImageData(im, 0, 0);
@@ -267,7 +266,7 @@ class Block {
   }
   tick(dt, t) {
     const r = this.host.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return false;
-    if (this.t0 === undefined) this.t0 = t; const p = this.pos(); this.s = calm.matches ? p : this.s + (p - this.s) * Math.min(1, dt * 9);
+    if (this.t0 === undefined) this.t0 = t; const p = this.pos(); this.s = calm.matches ? p : this.s + (p - this.s) * Math.min(1, dt * 7);
     const a = Math.round(p); if (a !== this.a) { this.a = a; this.pans.forEach((e, i) => e.classList.toggle('on', i === a)); if (this.onstop) this.onstop(a); }
     this.frame(t); return true;
   }
@@ -277,37 +276,19 @@ const main = new Block($('block'), $('show'), SHOW);
 main.intro = calm.matches;
 for (const [id, sc] of [['reviews', shout]]) $(id).style.top = `calc((100% - 100svh) * ${SHOW.indexOf(sc) / (SHOW.length - 1)})`;
 
-/* Scrolling changes the windows, a few at a time, both ways. Around each stop there is a stretch where the
-   picture holds, and a hard flick is caught at the next stop instead of flying past it. */
+/* Nothing interferes with the scroll. Between two pictures there are about two screens of scrolling: the windows
+   of the first go out one by one, the block stays dark for a moment, then the next picture lights up. */
 const STOPS = ['Title', 'Catch Me If You Can', 'Obsession', 'Ramayana', 'Drishyam', 'Mirzapur', 'the vote', 'the winner', 'the reviews', 'the rating', 'the end', 'lights out'], LAST = STOPS.length - 1;
-const HOLD = .3, topOf = i => main.host.offsetTop + i / LAST * (main.host.offsetHeight - main.cv.clientHeight), at = y => (y - topOf(0)) / (topOf(1) - topOf(0));
-const nextStop = (p, dir) => clamp(dir > 0 ? Math.floor(p + HOLD) + 1 : Math.ceil(p - HOLD) - 1, 0, LAST);
+const topOf = i => main.host.offsetTop + i / LAST * (main.host.offsetHeight - main.cv.clientHeight), at = y => (y - topOf(0)) / (topOf(1) - topOf(0));
 /* the button plays the change at a watchable speed */
 let ride = 0; const halt = () => { cancelAnimationFrame(ride); ride = 0; };
 const go = i => {
   halt(); const from = scrollY, to = topOf(i); if (calm.matches || Math.abs(at(from) - i) > 1.6) return scrollTo(0, to);
-  let t0 = 0; const step = t => { t0 = t0 || t; const k = clamp((t - t0) / 1500); scrollTo(0, from + (to - from) * ease(k)); ride = k < 1 ? requestAnimationFrame(step) : 0; }; ride = requestAnimationFrame(step);
+  let t0 = 0; const step = t => { t0 = t0 || t; const k = clamp((t - t0) / 2600); scrollTo(0, from + (to - from) * ease(k)); ride = k < 1 ? requestAnimationFrame(step) : 0; }; ride = requestAnimationFrame(step);
 };
 $('cue').onclick = () => go(Math.min(LAST, main.a + 1));
 main.onstop = a => { const c = $('cue'); c.hidden = a === LAST; c.classList.toggle('first', !a); if (!c.hidden) c.firstElementChild.textContent = a ? 'Next: ' + STOPS[a + 1] : 'Scroll to start'; };
-/* wheel and trackpad: one gesture can go as far as the next stop, then the leftover momentum is dropped */
-let last = -9e9, size = 0, way = 0, aim = 0, wall = 0, caught = 0;
-addEventListener('wheel', e => {
-  if (e.ctrlKey || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; halt();
-  const d = e.deltaY * (e.deltaMode ? 30 : 1), n = Math.abs(d), dir = Math.sign(d), t = e.timeStamp;
-  if (t - last > 140 || dir !== way || (caught && t - caught > 450 && n > 30 && n >= size)) { way = dir; aim = scrollY; wall = topOf(nextStop(at(scrollY), dir)); caught = 0; }
-  last = t; size = n; aim += d;
-  if (caught) return e.preventDefault();
-  if ((aim - wall) * dir >= 0) { e.preventDefault(); caught = t; scrollTo(0, wall); }
-}, { passive: false });
-/* fingers: the drag is free, only the glide after letting go is caught */
-let glide = null, idle = 0;
-addEventListener('touchstart', () => { halt(); glide = null; }, { passive: true });
-addEventListener('touchend', e => { if (!e.touches.length) glide = { y: scrollY, p: main.pos() }; }, { passive: true });
-addEventListener('scroll', () => {
-  if (!glide || ride) return; const dir = Math.sign(scrollY - glide.y); if (!dir) return; const y = topOf(nextStop(glide.p, dir));
-  if ((scrollY - y) * dir >= 0) { glide = null; scrollTo(0, y); } else { clearTimeout(idle); idle = setTimeout(() => { glide = null; }, 250); }
-}, { passive: true });
+for (const e of ['wheel', 'touchstart', 'keydown']) addEventListener(e, halt, { passive: true });
 
 let now = calm.matches ? 2.2 : 0, prev = 0, id = 0;
 const loop = ms => { id = 0; const dt = Math.min(.05, (ms - prev) / 1000 || 0); prev = ms; if (document.hidden) return; if (!calm.matches) now += dt; let on = false; for (const b of live) on = b.tick(dt, now) || on; if (on && !calm.matches) kick(); };
