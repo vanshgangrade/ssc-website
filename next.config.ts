@@ -19,7 +19,11 @@ const nextConfig: NextConfig = {
   // The club's landing page is a single static file in public/club/, served as the home page.
   // The ballot lives at /vote (src/app/vote/page.tsx).
   async rewrites() {
-    return [{ source: "/", destination: "/club/index.html" }];
+    return [
+      { source: "/", destination: "/club/index.html" },
+      // The previous landing page, kept for reference.
+      { source: "/old", destination: "/club/old.html" },
+    ];
   },
 };
 
