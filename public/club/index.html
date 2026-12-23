@@ -47,7 +47,21 @@ button{font:inherit;color:inherit;cursor:pointer}
 #cut:hover{border-color:var(--ink)}
 @media(max-width:560px){.nav .d{display:none}.nav>a{font-size:22px}}
 
-#show{position:relative;height:1540vh;height:1540svh}
+html{scroll-snap-type:y mandatory}
+#show{position:relative;height:1200vh;height:1200svh}
+#show>.stop{left:0;width:1px;height:100vh;height:100svh;scroll-snap-align:start;scroll-snap-stop:always;pointer-events:none}
+.cue{position:absolute;z-index:2;left:50%;bottom:calc(var(--band,34%) - 38px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;min-height:44px;padding:0 18px;border:0;background:var(--warm);color:#160f2a;font-weight:700;font-size:16px;white-space:nowrap}
+.cue:hover{background:var(--ink)}
+.cue[hidden]{display:none}
+.cue svg{width:16px;height:16px;flex:none}
+.cue.first svg{animation:nod 1.3s ease-in-out infinite}
+@keyframes nod{50%{transform:translateY(5px)}}
+.rail{position:absolute;z-index:2;right:max(4px,1.1vw);top:calc(50% - var(--band,34%)/2 + 50px);transform:translateY(-50%);display:grid}
+.rail button{display:grid;place-items:center;width:24px;height:24px;padding:0;background:none;border:0}
+.rail button::before{content:"";width:9px;height:13px;background:#4a3d78;box-shadow:0 0 0 2px #0d0919}
+.rail button:hover::before{background:var(--ink)}
+.rail [aria-current]::before{background:var(--warm)}
+@media(max-width:760px){.rail{inset:auto auto 4px 50%;transform:translateX(-50%);grid-auto-flow:column;pointer-events:none}.rail button{width:16px;height:16px}.rail button::before{width:6px;height:9px}}
 #show>span{position:absolute}
 .stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:var(--sky)}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
@@ -114,6 +128,8 @@ fieldset{border:0;margin:0;padding:0}
 <div class="pan rate"><div class="wrap"><h2><span id="avg">4.4</span> stars, and nobody’s happy</h2><fieldset><legend class="sr">Rate Ramayana: Part 1</legend><div id="stars"></div><p id="said" aria-live="polite"></p><a id="official" href="https://films.silverscreenbitsgoa.com/film/ramayana-part-1">Read every review</a></fieldset></div></div>
 <div class="pan"><div class="wrap"><h2>That’s the show</h2><dl><dt>Starring</dt><dd>The whole campus</dd><dt>Programmed by</dt><dd>Silver Screen Club</dd><dt>Voting by</dt><dd>You, eventually</dd><dt>On location at</dt><dd>K K Birla Goa Campus</dd></dl></div></div>
 <div class="pan"><div class="wrap"><h2>Go to sleep</h2><div><p>One window is always on. It’s an assignment, not a review.</p><div class="links"><a class="btn" href="#ballot">Vote first</a><a href="#top">Watch it again</a><a href="https://films.silverscreenbitsgoa.com">Film diary</a></div></div></div></div>
+<nav class="rail" id="rail" aria-label="Scenes"></nav>
+<button class="cue first" id="cue" type="button"><span>Scroll to start</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M2 5l6 6 6-6"/></svg></button>
 </div>
 </section>
 

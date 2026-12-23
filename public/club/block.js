@@ -192,7 +192,7 @@ class Block {
     live.push(this);
   }
   at(e) { const r = this.cv.getBoundingClientRect(), x = Math.floor((e.clientX - r.left - this.x) / this.cw), y = Math.floor((e.clientY - r.top - this.y) / this.ch); return x >= 0 && y >= 0 && x < this.C && y < this.R ? y * this.C + x : -1; }
-  pos() { return clamp(-this.host.getBoundingClientRect().top / (this.host.offsetHeight - innerHeight)) * (this.scenes.length - 1); }
+  pos() { return clamp(-this.host.getBoundingClientRect().top / (this.host.offsetHeight - this.cv.clientHeight)) * (this.scenes.length - 1); }
   size() {
     const W = this.cv.clientWidth, H = this.cv.clientHeight, D = Math.min(devicePixelRatio || 1, 2);
     if (W === this.W && H === this.H && D === this.D) return; Object.assign(this, { W, H, D });
@@ -270,7 +270,7 @@ class Block {
   tick(dt, t) {
     const r = this.host.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return false;
     if (this.t0 === undefined) this.t0 = t; const p = this.pos(); this.s = calm.matches ? p : this.s + (p - this.s) * Math.min(1, dt * 9);
-    const a = Math.round(p); if (a !== this.a) { this.a = a; this.pans.forEach((e, i) => e.classList.toggle('on', i === a)); }
+    const a = Math.round(p); if (a !== this.a) { this.a = a; this.pans.forEach((e, i) => e.classList.toggle('on', i === a)); if (this.onstop) this.onstop(a); }
     this.frame(t); return true;
   }
 }
@@ -278,6 +278,26 @@ const SHOW = [title, jet, heart, bow, eye, rug, ballot, leader, shout, five, fin
 const main = new Block($('block'), $('show'), SHOW);
 main.intro = calm.matches;
 for (const [id, sc] of [['ballot', ballot], ['reviews', shout]]) $(id).style.top = `calc((100% - 100svh) * ${SHOW.indexOf(sc) / (SHOW.length - 1)})`;
+
+/* one scroll, one scene: the page settles on each stop and says what is next */
+const STOPS = ['Title', 'Catch Me If You Can', 'Obsession', 'Ramayana', 'Drishyam', 'Mirzapur', 'the ballot', 'the winner', 'the reviews', 'the rating', 'the end', 'lights out'];
+const go = i => { const top = main.host.offsetTop + i * main.cv.clientHeight; scrollTo({ top, behavior: calm.matches || Math.abs(i - main.a) > 1 ? 'auto' : 'smooth' }); };
+STOPS.forEach((n, i) => { const m = document.createElement('span'), b = document.createElement('button'); m.className = 'stop'; m.style.top = `calc(100% / ${STOPS.length} * ${i})`; main.host.prepend(m); b.type = 'button'; b.setAttribute('aria-label', n); b.title = n[0].toUpperCase() + n.slice(1); b.onclick = () => go(i); $('rail').append(b); });
+$('cue').onclick = () => go(main.a + 1);
+main.onstop = a => { const c = $('cue'); c.hidden = a === STOPS.length - 1; c.classList.toggle('first', !a); if (!c.hidden) c.firstElementChild.textContent = a ? 'Next: ' + STOPS[a + 1] : 'Scroll to start'; [...$('rail').children].forEach((b, i) => i === a ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')); };
+
+/* wheel and trackpad: one gesture moves one scene, however hard the flick. Fingers get the browser's own snapping as well */
+let spun = 0, went = -9e9, size = 0;
+addEventListener('wheel', e => {
+  if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || !e.deltaY) return; e.preventDefault();
+  const at = e.timeStamp, d = Math.abs(e.deltaY) * (e.deltaMode ? 30 : 1), quiet = at - spun > 140, harder = d > size * 1.6 && d > 30, steady = d >= size && d >= 60; spun = at; size = d;
+  if (at - went < 650 || !(quiet || harder || (steady && at - went > 1000))) return;
+  const i = clamp(Math.round(main.pos()) + Math.sign(e.deltaY), 0, STOPS.length - 1); went = at; go(i);
+}, { passive: false });
+/* a short swipe counts too: without this it springs back to the same film */
+let grip = null;
+addEventListener('touchstart', e => { const p = e.touches[0]; grip = e.touches.length > 1 ? null : [p.clientX, p.clientY, Math.round(main.pos())]; }, { passive: true });
+addEventListener('touchend', e => { if (!grip || e.touches.length) return; const p = e.changedTouches[0], dx = p.clientX - grip[0], dy = p.clientY - grip[1], to = clamp(grip[2] - Math.sign(dy), 0, STOPS.length - 1); grip = null; if (Math.abs(dy) > 36 && Math.abs(dy) > Math.abs(dx) * 1.2) setTimeout(() => go(to), 30); }, { passive: true });
 
 let now = calm.matches ? 2.2 : 0, prev = 0, id = 0;
 const loop = ms => { id = 0; const dt = Math.min(.05, (ms - prev) / 1000 || 0); prev = ms; if (document.hidden) return; if (!calm.matches) now += dt; let on = false; for (const b of live) on = b.tick(dt, now) || on; if (on && !calm.matches) kick(); };
