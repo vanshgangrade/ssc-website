@@ -11,46 +11,11 @@ const FACE = '100px "Dela Gothic One","Arial Black",sans-serif';
 const box = (g, s) => { g.font = FACE; const m = g.measureText(s); return [m.actualBoundingBoxLeft, m.actualBoundingBoxRight + m.actualBoundingBoxLeft, m.actualBoundingBoxAscent, m.actualBoundingBoxAscent + m.actualBoundingBoxDescent]; };
 /* draws s with its ink filling the rectangle exactly */
 const word = (g, s, x, y, w, h) => { const [l, bw, a, bh] = box(g, s); g.save(); g.translate(x, y); g.scale(w / bw, h / bh); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText(s, l, a); g.restore(); };
-/* lettering for the wall: drawn window by window, so the gaps inside S, E and R never close up */
-const CUT = { S: 15, C: 15, O: 15, D: 10, B: 10, R: 2, U: 12, 0: 15, 2: 7, 3: 10, 5: 14, 6: 15, 8: 15, 9: 15 }; /* rounded corners: 1 top left, 2 top right, 4 bottom left, 8 bottom right */
-const ink = (c, x, y, w, h, sx, sy) => {
-  const m = Math.floor((h - sy) / 2), T = y < sy, B = y >= h - sy, M = y >= m && y < m + sy, L = x < sx, R = x >= w - sx, up = y < m + sy, dn = y >= m, q = Math.min(w, h), k = q > 21 ? 3 : q > 11 ? 2 : q > 6 ? 1 : 0, f = CUT[c] || 0, X = w - 1 - x, Y = h - 1 - y;
-  if ((f & 1 && x + y < k) || (f & 2 && X + y < k) || (f & 4 && x + Y < k) || (f & 8 && X + Y < k)) return false;
-  switch (c) {
-    case 'S': case '5': return T || M || B || (L && up) || (R && dn);
-    case '2': return T || M || B || (R && up) || (L && dn);
-    case '3': return T || B || R || (M && x >= w * .25);
-    case '4': return R || M || (L && up);
-    case '6': return T || M || B || L || (R && dn);
-    case '7': return T || R;
-    case '8': return T || M || B || L || R;
-    case '9': return T || M || B || R || (L && up);
-    case 'O': case '0': case 'D': return T || B || L || R;
-    case 'B': return (T || M || B || L || R) && !(k && X < 1 && y === m + (sy >> 1));
-    case 'C': { const s = sy + Math.max(1, Math.round(h * .1)); return T || B || L || (R && (y < s || y >= h - s)); }
-    case 'E': return T || B || L || (M && X > 0);
-    case 'L': return L || B;
-    case 'U': return L || R || B;
-    case 'H': return L || R || M;
-    case 'T': return T || (x >= (w - sx) >> 1 && x < ((w - sx) >> 1) + sx);
-    case '1': return R || (T && x >= 0);
-    case 'N': { const d = Math.round(y / (h - 1) * (w - sx)); return L || R || (x >= d && x < d + sx); }
-    case 'V': { const D = (w - sx) / 2, d = y >= h - 2 ? Math.floor(D) : Math.round(y / (h - 3) * (D - 1)); return (x >= d && x < d + sx) || (X >= d && X < d + sx); }
-    case 'R': { const d = Math.round((y - m - sy) / Math.max(1, h - m - sy - 1) * (w - sx - sx * .8) + sx * .8); return T && x < w || L || M || (R && up) || (dn && x >= d && x < d + sx); }
-    case '/': { const d = Math.round((1 - y / (h - 1)) * (w - sx)); return x >= d && x < d + sx; }
-    case '.': return B;
-    default: return true; /* I */
-  }
-};
-/* the widest even letters that fit in W windows, and how much room they take */
-const fit = (s, W, h) => { for (let w = Math.round(h * 1.15); ; w--) { const sx = Math.max(2, Math.round(w * .27)), gap = Math.max(2, Math.round(w * .17)), ws = [...s].map(c => c === ' ' ? Math.round(w * .3) : c === 'I' || c === '.' ? sx : c === '1' ? sx + Math.max(1, Math.round(w * .2)) : w), all = ws.reduce((a, b) => a + b + gap, -gap); if (all <= W || w < 5) return { w, sx, gap, ws, all }; } };
-const put = (g, s, x, y, h, f) => { const sy = Math.max(1, Math.min(Math.round(h * .19), Math.floor((h - 4) / 3))); [...s].forEach((c, i) => { const w = f.ws[i]; if (c !== ' ') for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) if (ink(c, a, b, w, h, f.sx, sy)) g.fillRect(x + a, y + b, 1, 1); x += w + f.gap; }); };
-/* L is one set of lines, or several to choose from: whichever gives the biggest letters wins */
 const lines = (g, C, R, L, col) => {
-  const gap = Math.max(2, Math.round(R * .07)); let best;
-  for (const o of Array.isArray(L[0]) ? L : [L]) { const n = o.length; let h = Math.floor((R * .84 - gap * (n - 1)) / n); const W = Math.floor(C * (C < 90 ? .92 : .86)), w = Math.min(...o.map(s => fit(s, W, h).w)); h = Math.min(h, Math.round(w * 1.7)); const size = Math.min(h, w * 1.25); if (!best || size > best.size) best = { o, h, w, size, n }; }
-  const { o, h, w, n } = best; let y = Math.round((R - (n * h + (n - 1) * gap)) / 2);
-  o.forEach((s, i) => { let W = C, f = fit(s, W, h); while (f.w > w) f = fit(s, --W, h); g.fillStyle = col[o.length - 1 - i ? 0 : col.length - 1]; put(g, s, Math.round((C - f.all) / 2), y, h, f); y += h + gap; });
+  const gap = Math.max(2, Math.round(R * .05)), n = L.length, b = L.map(s => box(g, s)), mw = Math.max(...b.map(v => v[1])), tall = b[0][3];
+  let h = Math.floor((R * .86 - gap * (n - 1)) / n); const px = Math.min((C * .88) / mw, h / tall * 1.35); h = Math.min(h, Math.round(px * tall * 1.5));
+  let y = Math.round((R - (n * h + (n - 1) * gap)) / 2);
+  L.forEach((s, i) => { const w = Math.round(b[i][1] * px); g.fillStyle = col[i % col.length]; word(g, s, Math.round((C - w) / 2), y, w, h); y += h + gap; });
 };
 
 /* ---------- scenes. Coordinates run -100..100 across, centred ---------- */
@@ -58,7 +23,7 @@ const mid = (g, C, R, f) => { const u = Math.min(C / 200, R / 104); g.save(); g.
 const fade = (g, C, R, a, b) => { const l = g.createLinearGradient(0, 0, 0, R); l.addColorStop(0, a); l.addColorStop(1, b); g.fillStyle = l; g.fillRect(0, 0, C, R); };
 const shape = (g, col, d) => { g.fillStyle = col; g.fill(new Path2D(d)); };
 
-const title = { amb: .05, rim: [255, 214, 140], draw(g, C, R) { lines(g, C, R, [['SILVER', 'SCREEN', 'CLUB'], ['SILVER SCREEN', 'CLUB']], ['#fff3d6', '#ffc65c']); } };
+const title = { amb: .05, rim: [255, 214, 140], draw(g, C, R) { lines(g, C, R, ['SILVER', 'SCREEN', 'CLUB'], ['#fff3d6', '#fff3d6', '#ffc65c']); } };
 
 const jet = { amb: 0, rim: [110, 195, 255], draw(g, C, R, t) {
   fade(g, C, R, '#0f4fa8', '#58b9f7');
@@ -131,14 +96,14 @@ const COL = ['#ffb02e', '#4db5ff', '#2ed3b0', '#ff6f9c', '#b18cff'];
 const votes = i => F[i].n, total = () => F.reduce((a, f) => a + f.n, 0), most = () => Math.max(1, ...F.map(f => f.n));
 const ballot = { amb: 0, rim: [255, 200, 110], draw(g, C, R, t) {
   if (!F.length) { if (ready) lines(g, C, R, ['SOON'], ['#ffc65c']); return; }
-  const m = F.length, w = Math.floor((C - (C > 90 ? 18 : 4) - m * 2) / m), x0 = Math.floor((C - w * m - (m - 1) * 3) / 2);
+  const m = F.length, wide = Math.floor((C - (C > 90 ? 18 : 4) - m * 2) / m), w = C < 90 ? wide : Math.min(wide, Math.max(Math.round(wide * .62), Math.ceil(most() / (R * .42)))), gp = w < wide ? Math.round(C * .04) : 3, x0 = Math.floor((C - w * m - (m - 1) * gp) / 2);
   F.forEach((f, i) => {
-    const n = votes(i), x = x0 + i * (w + 3), full = Math.floor(n / w), rest = n % w;
+    const n = votes(i), x = x0 + i * (w + gp), full = Math.floor(n / w), rest = n % w;
     g.fillStyle = f.c; g.fillRect(x, R - full, w, full); g.fillRect(x, R - full - 1, rest, 1);
     if (mine === i) { const p = n - 1; g.fillStyle = Math.sin(t * 7) > -.2 ? '#fff' : f.c; g.fillRect(x + p % w - 1, R - 1 - Math.floor(p / w) - 1, 3, 2); }
     /* two fat digits and a small, plain percent sign */
-    const s = '' + Math.round(n / (total() || 1) * 100), pw = Math.max(5, Math.round(w * .2)), dw = w - pw - 2, H = Math.max(7, R - Math.floor(most() / w) - 6), h = Math.min(H, Math.round(fit('88', dw, H).w * 1.7)), ft = fit(s, dw, h), y = R - full - 3 - h, e = Math.max(1, Math.floor(pw / 5));
-    g.fillStyle = '#fff3d6'; put(g, s, x + dw - ft.all, y, h, ft);
+    const s = '' + Math.round(n / (total() || 1) * 100), pw = Math.max(5, Math.round(w * .2)), dw = w - pw - 2, [, bw, , bh] = box(g, s), h = Math.max(7, Math.min(Math.round(dw * bh / bw * (C < 90 ? 1.9 : 1.3)), R - full - 6)), y = R - full - 3 - h, e = Math.max(1, Math.floor(pw / 5));
+    g.fillStyle = '#fff3d6'; word(g, s, x, y, dw, h);
     ['11001', '11010', '00100', '01011', '10011'].forEach((row, a) => [...row].forEach((b, c) => b === '1' && g.fillRect(x + dw + 2 + c * e, y + a * e, e, e)));
   }); } };
 
@@ -184,7 +149,7 @@ const five = { amb: .04, rim: [255, 205, 110],
       g.save(); g.translate(x(i), y); g.scale(u / 20 * pop * tw, u / 20 / 1.05 * pop * tw); g.fillStyle = '#43366e'; g.fill(p);
       g.save(); g.clip(p); g.fillStyle = mark && mark < 3 ? '#ff5a36' : '#ffc65c'; g.fillRect(-10, -11, 20 * clamp(v - i), 22); g.restore(); g.restore();
     }
-    const s = mark ? mark + '/5' : avg.toFixed(1), h = Math.floor(R * .27), f = fit(s, Math.floor(C * .6), h); g.fillStyle = '#fff3d6'; put(g, s, Math.round((C - f.all) / 2), Math.floor(R * .65), h, f);
+    const s = mark ? mark + '/5' : avg.toFixed(1), [, bw, , bh] = box(g, s), h = Math.floor(R * .27), w = Math.min(C * .6, h * bw / bh * 1.25); g.fillStyle = '#fff3d6'; word(g, s, Math.round((C - w) / 2), Math.floor(R * .65), Math.round(w), h);
   } };
 
 const fin = { amb: .3, rim: [255, 214, 140], draw(g, C, R) { g.fillStyle = '#120c22'; const p = Math.floor(R * .1); g.fillRect(0, p, C, R - p * 2); lines(g, C, R, ['THE', 'END'], ['#fff3d6', '#ffc65c']); } };
@@ -236,7 +201,7 @@ class Block {
     this.y = phone ? 96 : 104; const m = phone ? 0 : Math.round(W * .045), h = H - band - this.y;
     for (this.C = phone ? 74 : W < 1000 ? 100 : 118; ; this.C += 6) { /* enough windows for every vote, plus its number on top */
       this.cw = (W - m * 2) / this.C; this.R = Math.max(26, Math.round(h / (this.cw * 1.12)));
-      if (this.C > 220 || Math.floor((this.C - (this.C > 90 ? 24 : 10)) / Math.max(3, F.length)) * (this.R - 17) > most()) break;
+      if (this.C > 228 || (this.R >= (phone ? 0 : 58)) && Math.floor((this.C - (this.C > 90 ? 24 : 10)) / Math.max(3, F.length)) * (this.R - 17) > most()) break;
     } this.ch = h / this.R; this.x = m; this.h = h;
     const { C, R } = this, r = seeded(91);
     for (const c of [...this.lo, this.mask]) { c.width = C; c.height = R; }
