@@ -47,11 +47,10 @@ html:has(.hb) { scroll-behavior: smooth; }
 .hb-films ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 64px clamp(36px, 6vw, 88px); margin-top: clamp(40px, 5vw, 72px); list-style: none; }
 .hb-films li { display: flex; flex-direction: column; gap: 14px; max-width: 420px; scroll-margin: 40px; transition: opacity 0.3s; }
 .hb-films li.out { opacity: 0.5; }
-.hb-lit { position: relative; display: block; margin-bottom: 8px; }
 .hb-poster { position: relative; display: block; aspect-ratio: 2 / 3; background: #1d1638; }
 .hb-poster img, .hb-poster canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
-.hb-poster img { visibility: hidden; }
-.ready .hb-poster img { visibility: visible; }
+.hb-poster canvas { opacity: 0; transition: opacity 0.3s; }
+.hb-poster canvas.on { opacity: 1; }
 .hb-films h3 { font-size: clamp(22px, 2vw, 28px); line-height: 1.1; letter-spacing: -0.01em; }
 .hb-meta { margin-top: 6px; font-size: 16px; line-height: 1.4; color: var(--soft); }
 .hb-blurb { font-size: 16px; line-height: 1.5; text-wrap: pretty; }
@@ -68,7 +67,7 @@ html:has(.hb) { scroll-behavior: smooth; }
 .tk { display: grid; grid-template-columns: 210px minmax(0, 1fr) 176px; background: linear-gradient(#ffffff14, #ffffff14) 0 0 / 100% var(--px) no-repeat, #4a2fa6; clip-path: polygon(0 calc(var(--px) * 2), var(--px) calc(var(--px) * 2), var(--px) var(--px), calc(var(--px) * 2) var(--px), calc(var(--px) * 2) 0, calc(100% - var(--px) * 2) 0, calc(100% - var(--px) * 2) var(--px), calc(100% - var(--px)) var(--px), calc(100% - var(--px)) calc(var(--px) * 2), 100% calc(var(--px) * 2), 100% calc(100% - var(--px) * 2), calc(100% - var(--px)) calc(100% - var(--px) * 2), calc(100% - var(--px)) calc(100% - var(--px)), calc(100% - var(--px) * 2) calc(100% - var(--px)), calc(100% - var(--px) * 2) 100%, calc(var(--px) * 2) 100%, calc(var(--px) * 2) calc(100% - var(--px)), var(--px) calc(100% - var(--px)), var(--px) calc(100% - var(--px) * 2), 0 calc(100% - var(--px) * 2)); }
 .hb-ticket[open] .tk { animation: hb-print 0.7s steps(14); }
 @keyframes hb-print { from { transform: translateY(-40px); opacity: 0; } 40% { opacity: 1; } }
-.tk .hb-lit { margin: 21px 0 21px 21px; align-self: center; }
+.tk .hb-poster { margin: 21px 0 21px 21px; align-self: center; }
 .tk-main { position: relative; display: flex; flex-direction: column; padding: 22px 24px; }
 .tk-main > p { font-size: 20px; line-height: 1.1; color: #d3c4ff; }
 .hb .tk h2 { margin: 6px 0 14px; font: 400 clamp(40px, 5.6vw, 60px)/0.86 var(--hb-pixel), monospace; letter-spacing: 0; }
@@ -100,10 +99,10 @@ html:has(.hb) { scroll-behavior: smooth; }
   .hb-films ol { gap: 58px; }
   .hb-films li { display: grid; grid-template-columns: 38% minmax(0, 1fr); gap: 14px 26px; max-width: none; }
   .hb-films li > :nth-child(n + 3) { grid-column: 1 / -1; }
-  .hb-films .hb-lit { margin: 0; }
+  .hb-films .hb-poster { margin: 0; }
   .hb-ticket { --px: 6px; width: min(340px, calc(100vw - 28px)); }
   .tk { grid-template-columns: 112px minmax(0, 1fr); }
-  .tk .hb-lit { margin: 20px 0 0 20px; align-self: start; }
+  .tk .hb-poster { margin: 20px 0 0 20px; align-self: start; }
   .tk-main { display: contents; }
   .tk-main > p:first-child { display: none; }
   .hb .tk h2 { margin: 20px 16px 0; font-size: 36px; }

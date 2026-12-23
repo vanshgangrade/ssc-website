@@ -262,7 +262,7 @@ export default function HostelBallot({
                     onPointerEnter={() => setHot(i)}
                     onPointerLeave={() => setHot(-1)}
                   >
-                    <Lit poster={posters[f.id]} clip={f.clip} alt={`${f.name}`} keep={false} />
+                    <Lit poster={posters[f.id]} clip={f.clip} alt={`${f.name}`} />
                     <div className="hb-about">
                       <h3>{f.name}</h3>
                       <p className="hb-meta">{f.meta.replace(/\s*·\s*/g, ", ")}</p>
@@ -305,7 +305,7 @@ export default function HostelBallot({
       {mine && session && (
         <dialog ref={ticket} className="hb-ticket" aria-label="Your ticket" onClose={ticketClosed} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
           <div className="tk">
-            <Lit poster={posters[mine.id]} clip={mine.clip} alt="" keep now />
+            <Lit poster={posters[mine.id]} clip={mine.clip} alt="" pixels />
             <div className="tk-main">
               <p>Silver Screen Club</p>
               <h2>{mine.name}</h2>
