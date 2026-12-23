@@ -287,7 +287,7 @@ const go = i => {
   let t0 = 0; const step = t => { t0 = t0 || t; const k = clamp((t - t0) / 2600); scrollTo(0, from + (to - from) * ease(k)); ride = k < 1 ? requestAnimationFrame(step) : 0; }; ride = requestAnimationFrame(step);
 };
 $('cue').onclick = () => go(Math.min(LAST, main.a + 1));
-main.onstop = a => { const c = $('cue'); c.hidden = a === LAST; c.classList.toggle('first', !a); if (!c.hidden) c.firstElementChild.textContent = a ? 'Next: ' + STOPS[a + 1] : 'Scroll to start'; };
+main.onstop = a => { const c = $('cue'); c.hidden = a === LAST; if (!c.hidden) c.firstElementChild.textContent = a ? 'Scroll for ' + STOPS[a + 1] : 'Scroll to start'; };
 for (const e of ['wheel', 'touchstart', 'keydown']) addEventListener(e, halt, { passive: true });
 
 let now = calm.matches ? 2.2 : 0, prev = 0, id = 0;
