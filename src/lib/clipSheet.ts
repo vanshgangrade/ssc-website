@@ -1,10 +1,10 @@
 // Turns a GIF or video into one JPEG with every frame in a grid, right in the admin's browser.
-// The voting page shows clips as a wall of 88 x 132 windows, so that is all the detail a frame
+// The voting page shows clips as a wall of 160 x 90 windows, so that is all the detail a frame
 // needs. It keeps a clip to a few hundred KB and plays the same on every phone.
 
-const TILE_W = 88;
-const TILE_H = 132;
-const COLS = 12;
+const TILE_W = 160;
+const TILE_H = 90;
+const COLS = 10;
 const FPS = 12;
 export const MAX_SECONDS = 10;
 const KEEP_H = 220; // frames are held at this height while the crop is being chosen
@@ -135,13 +135,13 @@ function bars(frames: HTMLCanvasElement[]) {
   return { top: top / height, bottom: bottom / height };
 }
 
-/** Where a 2:3 frame sits in the picture. `x` slides it from the left edge (0) to the right (1). */
-function crop(clip: ClipFrames, w: number, h: number, x: number) {
+/** Where a frame of this shape (width / height) sits in the picture. `x` slides it from one end (0) to the other (1). */
+function crop(clip: ClipFrames, w: number, h: number, x: number, shape: number) {
   const y = clip.top * h;
   const fullH = (clip.bottom - clip.top) * h;
-  const cw = Math.min(w, (fullH * 2) / 3);
-  const ch = (cw * 3) / 2;
-  return [(w - cw) * x, y + (fullH - ch) / 2, cw, ch] as const;
+  const cw = Math.min(w, fullH * shape);
+  const ch = cw / shape;
+  return [(w - cw) * x, y + (fullH - ch) * x, cw, ch] as const;
 }
 
 export function makeSheet(clip: ClipFrames, x: number): Sheet {
@@ -150,7 +150,7 @@ export function makeSheet(clip: ClipFrames, x: number): Sheet {
   c.height = Math.ceil(clip.frames.length / COLS) * TILE_H;
   const g = c.getContext("2d")!;
   g.imageSmoothingQuality = "high";
-  clip.frames.forEach((f, i) => g.drawImage(f, ...crop(clip, f.width, f.height, x), (i % COLS) * TILE_W, Math.floor(i / COLS) * TILE_H, TILE_W, TILE_H));
+  clip.frames.forEach((f, i) => g.drawImage(f, ...crop(clip, f.width, f.height, x, TILE_W / TILE_H), (i % COLS) * TILE_W, Math.floor(i / COLS) * TILE_H, TILE_W, TILE_H));
   let data = c.toDataURL("image/jpeg", 0.86);
   if (data.length > 3_000_000) data = c.toDataURL("image/jpeg", 0.6);
   return { data, cols: COLS, count: clip.frames.length, fps: Math.round(clip.fps * 100) / 100 };
@@ -163,7 +163,7 @@ export function posterFrom(clip: ClipFrames, x: number): string {
   c.height = 900;
   const g = c.getContext("2d")!;
   g.imageSmoothingQuality = "high";
-  g.drawImage(clip.still, ...crop(clip, clip.still.width, clip.still.height, x), 0, 0, 600, 900);
+  g.drawImage(clip.still, ...crop(clip, clip.still.width, clip.still.height, x, 2 / 3), 0, 0, 600, 900);
   return c.toDataURL("image/jpeg", 0.88);
 }
 

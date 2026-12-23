@@ -259,7 +259,7 @@ export default function HostelBallot({
                     onPointerEnter={() => setHot(i)}
                     onPointerLeave={() => setHot(-1)}
                   >
-                    <Lit poster={f.poster} clip={f.clip} alt={`${f.name}`} />
+                    <Lit poster={f.poster} clip={f.clip} alt={f.name} />
                     <div className="hb-about">
                       <h3>{f.name}</h3>
                       <p className="hb-meta">{f.meta.replace(/\s*·\s*/g, ", ")}</p>
@@ -268,19 +268,19 @@ export default function HostelBallot({
                         {f.imdb && f.note && <br />}
                         {shortNote(f.note)}
                       </p>
+                      {f.blurb && <p className="hb-blurb">{f.blurb}</p>}
+                      {!closed &&
+                        (isMine ? (
+                          <button className="hb-btn hb-pick" type="button" onClick={openTicket}>
+                            Your pick. See the ticket
+                          </button>
+                        ) : (
+                          <button className="hb-btn hb-pick" type="button" disabled={pending !== null} onClick={() => (session ? castVote(f.id) : signIn("google"))}>
+                            {pending === f.id ? "Saving your vote…" : !session ? "Sign in to vote" : myVote ? "Switch to this one" : "Vote for this one"}
+                          </button>
+                        ))}
+                      {winners.includes(f) && <p className="hb-yours">{winners.length > 1 ? "Tied for first" : "Playing next"}</p>}
                     </div>
-                    {f.blurb && <p className="hb-blurb">{f.blurb}</p>}
-                    {!closed &&
-                      (isMine ? (
-                        <button className="hb-btn hb-pick" type="button" onClick={openTicket}>
-                          Your pick. See the ticket
-                        </button>
-                      ) : (
-                        <button className="hb-btn hb-pick" type="button" disabled={pending !== null} onClick={() => (session ? castVote(f.id) : signIn("google"))}>
-                          {pending === f.id ? "Saving your vote…" : !session ? "Sign in to vote" : myVote ? "Switch to this one" : "Vote for this one"}
-                        </button>
-                      ))}
-                    {winners.includes(f) && <p className="hb-yours">{winners.length > 1 ? "Tied for first" : "Playing next"}</p>}
                   </li>
                 );
               })}

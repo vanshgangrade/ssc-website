@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Clip } from "./clips";
 
-const COLS = 88;
-const ROWS = 132;
+const COLS = 160;
+const ROWS = 90;
 const S = 6; // canvas pixels per window
 const W = COLS * S;
 const H = ROWS * S;
@@ -91,10 +91,10 @@ export default function Lit({ poster, clip, alt }: { poster?: string; clip?: Cli
       const draw = (ms: number) => {
         if (ms - last < 45 || video.readyState < 2) return;
         last = ms;
-        // Crop to 2:3 around the focus.
+        // Crop to 16:9 around the focus.
         const [fw, fh] = [video.videoWidth, video.videoHeight];
-        const w = Math.min(fw, (fh * 2) / 3);
-        const h = (w * 3) / 2;
+        const w = Math.min(fw, (fh * 16) / 9);
+        const h = (w * 9) / 16;
         show(video, Math.min(fw - w, Math.max(0, fw * clip.x - w / 2)), (fh - h) / 2, w, h);
       };
       video.onloadeddata = () => draw(performance.now());
@@ -149,7 +149,7 @@ export default function Lit({ poster, clip, alt }: { poster?: string; clip?: Cli
         <canvas ref={panes} width={W} height={H} />
       ) : (
         // eslint-disable-next-line @next/next/no-img-element -- already sized and cached for this page (/api/posters), or a data: URI in the admin preview
-        poster && <img src={poster} alt="" loading="lazy" decoding="async" />
+        poster && <img src={poster} alt="" decoding="async" />
       )}
     </span>
   );

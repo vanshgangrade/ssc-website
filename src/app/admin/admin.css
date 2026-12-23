@@ -513,7 +513,7 @@ body:has(.admin-wrap) {
 }
 .film-form {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 260px;
+  grid-template-columns: minmax(0, 1fr) 340px;
   gap: 20px 32px;
   margin-top: 28px;
   scroll-margin-top: 16px;
@@ -622,7 +622,7 @@ body:has(.admin-wrap) {
     grid-template-columns: minmax(0, 1fr);
   }
   .film-preview {
-    max-width: 260px;
+    max-width: 340px;
   }
 }
 
