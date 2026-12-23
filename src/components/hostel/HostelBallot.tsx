@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { signIn, signOut } from "next-auth/react";
+import { clipFor } from "./clips";
 import Mosaic from "./Mosaic";
 import { Wall } from "./wall";
 import "./hostel.css";
@@ -48,7 +49,7 @@ export default function HostelBallot({
 
   const closed = !pollOpen || left === "";
   const films = useMemo(
-    () => movies.map((m, i) => ({ ...m, ...parseTagline(m.tagline), color: COLORS[i % COLORS.length], votes: results?.counts[m.id] ?? 0 })),
+    () => movies.map((m, i) => ({ ...m, ...parseTagline(m.tagline), clip: clipFor(m.name), color: COLORS[i % COLORS.length], votes: results?.counts[m.id] ?? 0 })),
     [movies, results],
   );
   const total = results?.total ?? 0;
@@ -261,7 +262,7 @@ export default function HostelBallot({
                     onPointerEnter={() => setHot(i)}
                     onPointerLeave={() => setHot(-1)}
                   >
-                    <Mosaic src={posters[f.id]} alt={`${f.name} poster`} keep={isMine} />
+                    <Mosaic poster={posters[f.id]} clip={f.clip} alt={`${f.name}, built from bricks`} keep={isMine} />
                     <div className="hb-about">
                       <h3>{f.name}</h3>
                       <p className="hb-meta">{f.meta.replace(/\s*·\s*/g, ", ")}</p>
@@ -304,7 +305,7 @@ export default function HostelBallot({
       {mine && session && (
         <dialog ref={ticket} className="hb-ticket" aria-label="Your ticket" onClose={ticketClosed} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
           <div className="tk">
-            <Mosaic src={posters[mine.id]} alt="" keep now />
+            <Mosaic poster={posters[mine.id]} clip={mine.clip} alt="" keep now />
             <div className="tk-main">
               <p>Silver Screen Club</p>
               <h2>{mine.name}</h2>
