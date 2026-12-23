@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { signIn, signOut } from "next-auth/react";
+import Mosaic from "./Mosaic";
 import { Wall } from "./wall";
 import "./hostel.css";
 
@@ -35,7 +36,8 @@ export default function HostelBallot({
   const [pollOpen, setPollOpen] = useState(initialPollOpen);
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [landed, setLanded] = useState(false);
+  // Set once per vote cast on this visit: what the total was, and which number this is (to open the ticket).
+  const [cast, setCast] = useState<{ no: number; at: number | null } | null>(null);
   const [hot, setHot] = useState(-1);
   const [per, setPer] = useState(1);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -56,12 +58,15 @@ export default function HostelBallot({
   const mine = films[mineAt] ?? null;
 
   // ----- data -----
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (): Promise<Results | null> => {
     try {
       const res = await fetch("/api/results", { cache: "no-store" });
-      if (res.ok) setResults(await res.json());
+      if (!res.ok) return null;
+      const next: Results = await res.json();
+      setResults(next);
+      return next;
     } catch {
-      // keep showing the last good numbers
+      return null; // keep showing the last good numbers
     }
   }, []);
 
@@ -113,11 +118,8 @@ export default function HostelBallot({
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error);
       setMyVote(id);
-      setLanded(true);
-      await refresh();
-      // Back up to the block, to watch the window light.
-      window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-      setTimeout(() => wall.current?.cheer(), 650);
+      const now = await refresh();
+      setCast((c) => ({ no: (c?.no ?? 0) + 1, at: now?.total ?? null }));
       navigator.vibrate?.(35);
     } catch (e) {
       const why = e instanceof Error && e.message && !/fetch|network/i.test(e.message) ? e.message : "That didn’t go through";
@@ -126,6 +128,23 @@ export default function HostelBallot({
     } finally {
       setPending(null);
     }
+  }
+
+  // The ticket opens by itself the moment a vote is in.
+  const castNo = cast?.no ?? 0;
+  useEffect(() => {
+    if (castNo && !ticket.current?.open) ticket.current?.showModal();
+  }, [castNo]);
+
+  function ticketClosed() {
+    if (ticket.current?.returnValue === "change") {
+      document.getElementById("films")?.scrollIntoView();
+    } else if (cast) {
+      // Up to the block, to watch the window light.
+      window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      setTimeout(() => wall.current?.cheer(), 600);
+    }
+    if (ticket.current) ticket.current.returnValue = "";
   }
 
   // ----- the block -----
@@ -167,7 +186,7 @@ export default function HostelBallot({
   } else if (closed) {
     title = "Voting is closed";
     line = "The next ballot goes up soon.";
-  } else if (landed && mine) line = `Yours is the white window. A confirmation is on its way to ${session?.email}.`;
+  } else if (cast && mine) line = `Yours is the white window. A confirmation is on its way to ${session?.email}.`;
   else if (mine) line = `You voted for ${mine.name}. Yours is the white window.`;
   else line = total ? `${votes(total)} so far. Pick a film and one more window lights up.` : "No windows lit yet. Be the first.";
 
@@ -211,10 +230,10 @@ export default function HostelBallot({
               {films.length > 0 && (
                 <ul className="hb-key" style={{ "--n": Math.min(films.length, 3) } as Css}>
                   {films.map((f, i) => (
-                    <li key={f.id} className={f.id === myVote ? "on" : ""} style={{ "--c": f.color } as Css}>
-                      <a href={`#film-${i + 1}`} onPointerEnter={() => setHot(i)} onPointerLeave={() => setHot(-1)}>
+                    <li key={f.id} className="brick" style={{ "--c": f.color } as Css}>
+                      <a href={`#film-${i + 1}`} aria-label={`${f.name}, ${votes(f.votes)}`} onPointerEnter={() => setHot(i)} onPointerLeave={() => setHot(-1)}>
                         <b>{f.name}</b>
-                        <span>{results ? votes(f.votes) : " "}</span>
+                        <span>{results ? votes(f.votes) : " "}{f.id === myVote && <i aria-label=", one is yours" />}</span>
                       </a>
                     </li>
                   ))}
@@ -225,7 +244,7 @@ export default function HostelBallot({
         </section>
 
         {films.length > 0 && (
-          <section className="hb-films hb-wrap" aria-label="The films">
+          <section id="films" className="hb-films hb-wrap" aria-label="The films">
             <div className="hb-head">
               <h2>{closed ? "What was on the ballot" : `${NUMBERS[films.length] ?? films.length} film${films.length === 1 ? "" : "s"}. Pick one.`}</h2>
               {!closed && <p>{session ? "You can switch until voting closes." : "Sign in with your BITS account to vote. One vote each."}</p>}
@@ -242,12 +261,7 @@ export default function HostelBallot({
                     onPointerEnter={() => setHot(i)}
                     onPointerLeave={() => setHot(-1)}
                   >
-                    <span className="hb-poster">
-                      {posters[f.id] && (
-                        // eslint-disable-next-line @next/next/no-img-element -- posters are data: URIs, which next/image can't optimize
-                        <img src={posters[f.id]} alt={`${f.name} poster`} />
-                      )}
-                    </span>
+                    <Mosaic src={posters[f.id]} alt={`${f.name} poster`} keep={isMine} />
                     <div className="hb-about">
                       <h3>{f.name}</h3>
                       <p className="hb-meta">{f.meta.replace(/\s*·\s*/g, ", ")}</p>
@@ -260,10 +274,12 @@ export default function HostelBallot({
                     {f.blurb && <p className="hb-blurb">{f.blurb}</p>}
                     {!closed &&
                       (isMine ? (
-                        <p className="hb-yours">Your vote is here</p>
+                        <button className="hb-btn brick" type="button" onClick={() => ticket.current?.showModal()}>
+                          Your pick. See the ticket
+                        </button>
                       ) : (
-                        <button className="hb-btn" type="button" disabled={pending !== null} onClick={() => (session ? castVote(f.id) : signIn("google"))}>
-                          {pending === f.id ? "Lighting your window…" : !session ? "Sign in to vote" : myVote ? "Switch to this one" : "Vote for this one"}
+                        <button className="hb-btn brick" type="button" disabled={pending !== null} onClick={() => (session ? castVote(f.id) : signIn("google"))}>
+                          {pending === f.id ? "Saving your vote…" : !session ? "Sign in to vote" : myVote ? "Switch to this one" : "Vote for this one"}
                         </button>
                       ))}
                     {winners.includes(f) && <p className="hb-yours">{winners.length > 1 ? "Tied for first" : "Playing next"}</p>}
@@ -286,33 +302,54 @@ export default function HostelBallot({
       </footer>
 
       {mine && session && (
-        <dialog ref={ticket} className="hb-ticket" aria-label="Your ticket" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
-          <div style={{ "--c": mine.color } as Css}>
-            <Windows seed={`${session.email}|${mine.id}`} />
-            <h2>{mine.name}</h2>
-            <dl>
-              <dt>Name</dt>
-              <dd>{session.name || session.email.split("@")[0]}</dd>
-              <dt>Venue</dt>
-              <dd>The Auditorium</dd>
-              <dt>Time</dt>
-              <dd>8:00 pm</dd>
-            </dl>
-            <p>Valid only if this film wins. A souvenir of your vote, not an entry pass.</p>
-            <form method="dialog">
-              <button className="hb-btn">Close</button>
-            </form>
+        <dialog ref={ticket} className="hb-ticket" aria-label="Your ticket" onClose={ticketClosed} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
+          <div className="tk">
+            <Mosaic src={posters[mine.id]} alt="" keep now />
+            <div className="tk-main">
+              <p>Silver Screen Club</p>
+              <h2>{mine.name}</h2>
+              <dl>
+                <dt>Name</dt>
+                <dd>{session.name || session.email.split("@")[0]}</dd>
+                <dt>Venue</dt>
+                <dd>The Auditorium</dd>
+                <dt>Time</dt>
+                <dd>8:00 pm</dd>
+              </dl>
+              <p>Valid only if this film wins. A souvenir of your vote, not an entry pass.</p>
+            </div>
+            <div className="tk-stub">
+              <b>Admit one</b>
+              {cast?.at != null && <span>Vote no. {fmt(cast.at)}</span>}
+              <Windows seed={`${session.email}|${mine.id}`} />
+              <span>SSC-{("000000" + hash(`${session.email}|${mine.id}`).toString(36).toUpperCase()).slice(-6)}</span>
+            </div>
           </div>
+          <form method="dialog">
+            <button className="hb-btn brick" value="">
+              Done
+            </button>
+            {!closed && (
+              <button className="hb-text" value="change">
+                Change my vote
+              </button>
+            )}
+          </form>
         </dialog>
       )}
     </div>
   );
 }
 
+function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
+  return h;
+}
+
 /** A strip of lit windows, different for every voter. Decorative only. */
 function Windows({ seed }: { seed: string }) {
-  let h = 2166136261;
-  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619) >>> 0;
+  let h = hash(seed);
   const lit: boolean[] = [];
   while (lit.length < 72) {
     h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0;

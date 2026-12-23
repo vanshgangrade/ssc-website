@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Dela_Gothic_One, Onest } from "next/font/google";
+import { Dela_Gothic_One, Jersey_15, Onest } from "next/font/google";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getPollState } from "@/lib/poll";
@@ -11,6 +11,7 @@ export const metadata: Metadata = { title: "Vote — Silver Screen Club", robots
 
 const display = Dela_Gothic_One({ weight: "400", subsets: ["latin"], variable: "--hb-display" });
 const body = Onest({ subsets: ["latin"], variable: "--hb-body" });
+const pixel = Jersey_15({ weight: "400", subsets: ["latin"], variable: "--hb-pixel", preload: false }); // only the ticket uses it
 
 export default async function VotePage() {
   const [session, poll] = await Promise.all([auth(), getPollState()]);
@@ -23,7 +24,7 @@ export default async function VotePage() {
     : [];
 
   return (
-    <div className={`${display.variable} ${body.variable}`}>
+    <div className={`${display.variable} ${body.variable} ${pixel.variable}`}>
       <HostelBallot
         session={session?.user ? { email: session.user.email ?? "", name: session.user.name ?? null } : null}
         movies={movies}
