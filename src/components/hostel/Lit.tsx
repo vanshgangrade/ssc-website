@@ -3,55 +3,35 @@
 import { useEffect, useRef, useState } from "react";
 import type { Clip } from "./clips";
 
-const COLS = 32;
-const ROWS = 48;
-const S = 14; // canvas pixels per brick
+const COLS = 44;
+const ROWS = 66;
+const S = 12; // canvas pixels per window
 const W = COLS * S;
 const H = ROWS * S;
 const N = COLS * ROWS;
 
-/** One sheet of studs, all shadow and highlight, laid over flat colours to turn them into bricks. */
+/** The wall between the windows: laid over flat colours it turns them into the lit block next door. */
 let sheet: HTMLCanvasElement | null = null;
-function studs() {
+function frames() {
   if (sheet) return sheet;
   sheet = document.createElement("canvas");
   sheet.width = W;
   sheet.height = H;
   const g = sheet.getContext("2d")!;
-  for (let i = 0; i < N; i++) {
-    const x = (i % COLS) * S;
-    const y = Math.floor(i / COLS) * S;
-    const dot = (dx: number, dy: number, fill: string) => {
-      g.fillStyle = fill;
-      g.beginPath();
-      g.arc(x + S / 2 + dx, y + S / 2 + dy, S * 0.33, 0, 7);
-      g.fill();
-    };
-    g.fillStyle = "#0000001f";
-    g.fillRect(x, y, S, S);
-    g.fillStyle = "#0000004d";
-    g.fillRect(x, y + S - 1.2, S, 1.2);
-    g.fillRect(x + S - 1.2, y, 1.2, S);
-    dot(1, 1.3, "#00000059");
-    dot(0, 0, "#ffffff2e");
-    g.strokeStyle = "#ffffff4d";
-    g.lineWidth = 1.2;
-    g.beginPath();
-    g.arc(x + S / 2, y + S / 2, S * 0.28, 3.3, 4.9);
-    g.stroke();
-  }
+  g.fillStyle = "#0d0919b8";
+  for (let c = 0; c < COLS; c++) g.fillRect(c * S + S - 2, 0, 2, H);
+  for (let r = 0; r < ROWS; r++) g.fillRect(0, r * S + S - 2, W, 2);
   return sheet;
 }
 
 /**
- * A film in studded bricks, lit from behind by its own colours, built brick by brick when it comes
- * into view. With a clip, the bricks play it on a loop. With only a poster, the bricks lift off
- * again and leave the real poster, unless `keep` is set. `now` skips waiting to be on screen.
+ * A film on a wall of windows, which come on one by one when it is scrolled to.
+ * With a clip, the windows play it on a loop. With only a poster, they clear to show the real
+ * poster, unless `keep` is set. `now` skips waiting to be on screen.
  */
-export default function Mosaic({ poster, clip, alt, keep, now = false }: { poster?: string; clip?: Clip; alt: string; keep: boolean; now?: boolean }) {
+export default function Lit({ poster, clip, alt, keep, now = false }: { poster?: string; clip?: Clip; alt: string; keep: boolean; now?: boolean }) {
   const root = useRef<HTMLSpanElement>(null);
-  const bricks = useRef<HTMLCanvasElement>(null);
-  const glow = useRef<HTMLCanvasElement>(null);
+  const panes = useRef<HTMLCanvasElement>(null);
   const at = useRef({ built: 0, lifted: 0 });
   const [failed, setFailed] = useState(false);
   const src = clip && !failed ? clip.src : poster;
@@ -59,10 +39,9 @@ export default function Mosaic({ poster, clip, alt, keep, now = false }: { poste
   const focus = clip?.x ?? 0.5;
 
   useEffect(() => {
-    const cv = bricks.current;
+    const cv = panes.current;
     const host = root.current;
-    const light = glow.current?.getContext("2d");
-    if (!src || !cv || !host || !light) return;
+    if (!src || !cv || !host) return;
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const stay = keep || moving;
     const g = cv.getContext("2d")!;
@@ -72,8 +51,8 @@ export default function Mosaic({ poster, clip, alt, keep, now = false }: { poste
     tiny.height = ROWS;
     const t = tiny.getContext("2d")!;
     t.imageSmoothingQuality = "high";
-    t.filter = "saturate(1.3) contrast(1.12) brightness(1.1)";
-    const order = Float32Array.from({ length: N }, (_, i) => (1 - Math.floor(i / COLS) / ROWS) * 0.72 + Math.random() * 0.28);
+    t.filter = "saturate(1.3) contrast(1.15) brightness(1.18)";
+    const order = Float32Array.from({ length: N }, () => Math.random() * 0.99);
     let loaded = false;
     let shown = now;
     let started = now;
@@ -82,13 +61,11 @@ export default function Mosaic({ poster, clip, alt, keep, now = false }: { poste
     let sampled = -1;
     let video: HTMLVideoElement | null = null;
 
-    // Crop to 2:3 around the focus, then shrink to one pixel per brick.
+    // Crop to 2:3 around the focus, then shrink to one pixel per window.
     const sample = (from: CanvasImageSource, fw: number, fh: number) => {
       const w = Math.min(fw, (fh * 2) / 3);
       const h = (w * 3) / 2;
       t.drawImage(from, clampTo(fw * focus - w / 2, fw - w), (fh - h) / 2, w, h, 0, 0, COLS, ROWS);
-      light.filter = "saturate(1.8) brightness(1.25)";
-      light.drawImage(tiny, 0, 0, 8, 12);
       loaded = true;
     };
 
@@ -97,16 +74,15 @@ export default function Mosaic({ poster, clip, alt, keep, now = false }: { poste
       g.clearRect(0, 0, W, H);
       if (built >= 1 && lifted <= 0) {
         g.drawImage(tiny, 0, 0, W, H);
-        g.drawImage(studs(), 0, 0);
+        g.drawImage(frames(), 0, 0);
       } else
         for (let i = 0; i < N; i++) {
-          const age = built * 1.12 - order[i];
-          if (age <= 0 || lifted * 1.02 > order[i]) continue;
+          if (built <= order[i] || lifted * 1.02 > order[i]) continue;
           const c = i % COLS;
           const r = Math.floor(i / COLS);
-          const y = r * S - Math.max(0, 1 - age / 0.12) * S * 2.2; // drops into place
+          const y = r * S;
           g.drawImage(tiny, c, r, 1, 1, c * S, y, S, S);
-          g.drawImage(studs(), c * S, r * S, S, S, c * S, y, S, S);
+          g.drawImage(frames(), c * S, y, S, S, c * S, y, S, S);
         }
       host.classList.toggle("ready", built >= 1 && !moving);
     };
@@ -186,13 +162,12 @@ export default function Mosaic({ poster, clip, alt, keep, now = false }: { poste
 
   return (
     <span className="hb-lit" ref={root}>
-      <canvas className="hb-glow" ref={glow} width={8} height={12} aria-hidden="true" />
       <span className="hb-poster" role="img" aria-label={alt || undefined} aria-hidden={!alt || undefined}>
         {poster && !moving && (
           // eslint-disable-next-line @next/next/no-img-element -- posters are data: URIs, which next/image can't optimize
           <img src={poster} alt="" />
         )}
-        <canvas ref={bricks} width={W} height={H} aria-hidden="true" />
+        <canvas ref={panes} width={W} height={H} aria-hidden="true" />
       </span>
     </span>
   );

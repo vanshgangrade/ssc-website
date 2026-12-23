@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { signIn, signOut } from "next-auth/react";
 import { clipFor } from "./clips";
-import Mosaic from "./Mosaic";
+import Lit from "./Lit";
 import { Wall } from "./wall";
 import "./hostel.css";
 
@@ -231,7 +231,7 @@ export default function HostelBallot({
               {films.length > 0 && (
                 <ul className="hb-key" style={{ "--n": Math.min(films.length, 3) } as Css}>
                   {films.map((f, i) => (
-                    <li key={f.id} className="brick" style={{ "--c": f.color } as Css}>
+                    <li key={f.id} style={{ "--c": f.color } as Css}>
                       <a href={`#film-${i + 1}`} aria-label={`${f.name}, ${votes(f.votes)}`} onPointerEnter={() => setHot(i)} onPointerLeave={() => setHot(-1)}>
                         <b>{f.name}</b>
                         <span>{results ? votes(f.votes) : " "}{f.id === myVote && <i aria-label=", one is yours" />}</span>
@@ -262,7 +262,7 @@ export default function HostelBallot({
                     onPointerEnter={() => setHot(i)}
                     onPointerLeave={() => setHot(-1)}
                   >
-                    <Mosaic poster={posters[f.id]} clip={f.clip} alt={`${f.name}, built from bricks`} keep={isMine} />
+                    <Lit poster={posters[f.id]} clip={f.clip} alt={`${f.name}`} keep={false} />
                     <div className="hb-about">
                       <h3>{f.name}</h3>
                       <p className="hb-meta">{f.meta.replace(/\s*·\s*/g, ", ")}</p>
@@ -275,11 +275,11 @@ export default function HostelBallot({
                     {f.blurb && <p className="hb-blurb">{f.blurb}</p>}
                     {!closed &&
                       (isMine ? (
-                        <button className="hb-btn brick" type="button" onClick={() => ticket.current?.showModal()}>
+                        <button className="hb-btn hb-pick" type="button" onClick={() => ticket.current?.showModal()}>
                           Your pick. See the ticket
                         </button>
                       ) : (
-                        <button className="hb-btn brick" type="button" disabled={pending !== null} onClick={() => (session ? castVote(f.id) : signIn("google"))}>
+                        <button className="hb-btn hb-pick" type="button" disabled={pending !== null} onClick={() => (session ? castVote(f.id) : signIn("google"))}>
                           {pending === f.id ? "Saving your vote…" : !session ? "Sign in to vote" : myVote ? "Switch to this one" : "Vote for this one"}
                         </button>
                       ))}
@@ -305,7 +305,7 @@ export default function HostelBallot({
       {mine && session && (
         <dialog ref={ticket} className="hb-ticket" aria-label="Your ticket" onClose={ticketClosed} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
           <div className="tk">
-            <Mosaic poster={posters[mine.id]} clip={mine.clip} alt="" keep now />
+            <Lit poster={posters[mine.id]} clip={mine.clip} alt="" keep now />
             <div className="tk-main">
               <p>Silver Screen Club</p>
               <h2>{mine.name}</h2>
@@ -327,7 +327,7 @@ export default function HostelBallot({
             </div>
           </div>
           <form method="dialog">
-            <button className="hb-btn brick" value="">
+            <button className="hb-btn hb-pick" value="">
               Done
             </button>
             {!closed && (
