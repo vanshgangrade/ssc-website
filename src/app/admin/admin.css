@@ -639,3 +639,17 @@ body:has(.admin-wrap) {
     flex: 1 1 60%;
   }
 }
+
+.mailer {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.mailer iframe {
+  width: 100%;
+  max-width: 640px;
+  height: 640px;
+  border: 1px solid #5a4a8c;
+  border-radius: 4px;
+  background: #0b0818;
+}

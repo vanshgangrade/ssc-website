@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { redirect } from "next/navigation";
 import { auth, signOut } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -12,6 +13,7 @@ import PaginatedEmailLogs from "./_components/PaginatedEmailLogs";
 import ExportButton from "./_components/ExportButton";
 import VotersExport from "./_components/VotersExport";
 import EmailTester from "./_components/EmailTester";
+import AnnouncementEmail from "./_components/AnnouncementEmail";
 import { clipSelect, toSheetClip } from "@/lib/movies";
 import "@/components/hostel/hostel.css";
 import "./admin.css";
@@ -150,6 +152,20 @@ export default async function AdminPage({
           <section className="admin-card">
             <h2>Films</h2>
             <MovieManager key={selectedPoll.id} pollId={selectedPoll.id} initialMovies={movies.map(({ clip, ...m }) => ({ ...m, clip: toSheetClip(m.id, clip) }))} />
+          </section>
+
+          <section className="admin-card">
+            <h2>Announcement email</h2>
+            <AnnouncementEmail
+              films={movies.map((m) => ({
+                name: m.name,
+                meta: m.meta,
+                tagline: m.tagline,
+                poster: `/api/posters/${m.id}?v=${createHash("md5").update(m.posterUrl).digest("hex").slice(0, 10)}`,
+              }))}
+              closesAt={selectedPoll.closesAt ? selectedPoll.closesAt.toISOString() : null}
+              live={selectedPoll.status === "LIVE"}
+            />
           </section>
 
           <section className="admin-card">
