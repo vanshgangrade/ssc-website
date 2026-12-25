@@ -483,6 +483,7 @@ export default function Ballot({
           <a className="btn ghost" href="/">
             About the club
           </a>
+          <p className="logged">Page visits are logged, never your name or your vote.</p>
         </div>
       </footer>
 

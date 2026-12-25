@@ -831,3 +831,6 @@ footer .fadmin a {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* The line in each footer about public/visits.js. */
+.logged { margin-top: 20px; font: 400 14px/1.5 system-ui, sans-serif; letter-spacing: normal; text-align: center; text-transform: none; opacity: .75; }

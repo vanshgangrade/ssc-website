@@ -240,6 +240,7 @@ export default function Drishyam3RecapPage() {
             Back to the Silver Screen Club
           </Link>
         </footer>
+        <p className="logged">Page visits are logged, never your name or your vote.</p>
       </div>
     </main>
   );

@@ -32,6 +32,7 @@ export default async function DiaryLayout({ children }: { children: React.ReactN
           <a className="btn ghost" href={MAIN_ORIGIN}>
             Silver Screen Club ↗
           </a>
+          <p className="logged">Page visits are logged, never your name or your vote.</p>
         </div>
       </footer>
     </div>
