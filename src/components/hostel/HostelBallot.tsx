@@ -297,7 +297,7 @@ export default function HostelBallot({
       <footer className="hb-foot hb-wrap">
         <a href="/">What we’ve screened</a>
         <a href="https://films.silverscreenbitsgoa.com">Film diary</a>
-        <p>Page visits are logged, never your name or your vote.</p>
+        <p>Page visits and IP addresses are logged, never your name or your vote. IPs are deleted after 30 days.</p>
       </footer>
 
       {mine && session && (

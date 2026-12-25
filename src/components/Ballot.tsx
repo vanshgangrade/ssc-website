@@ -483,7 +483,7 @@ export default function Ballot({
           <a className="btn ghost" href="/">
             About the club
           </a>
-          <p className="logged">Page visits are logged, never your name or your vote.</p>
+          <p className="logged">Page visits and IP addresses are logged, never your name or your vote. IPs are deleted after 30 days.</p>
         </div>
       </footer>
 

@@ -1,5 +1,5 @@
 /* Notes page visits for the club's visit log: which page, how long, how far down, and which links or buttons were used.
-   It goes to the log at vanshgangra.de (api/log.js in the portfolio-website repo), which adds a row to a private Google Sheet.
+   It goes to the log at vanshgangra.de (api/log.js in the portfolio-website repo), which adds the place, network and IP address and saves a row in a private Google Sheet. The Sheet clears IP addresses after 30 days.
    Never recorded: names, emails, anything typed, which film someone voted for, or whose profile they opened.
    The footers tell visitors about this. Keep the two in step.
    Open a page once with ?me=1 to stop recording your own visits in that browser (?me=0 undoes it). */

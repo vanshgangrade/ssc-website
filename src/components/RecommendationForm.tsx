@@ -233,7 +233,7 @@ export default function RecommendationForm({
         <footer className="rec-footer">
           <p className="fmark">SILVER SCREEN CLUB</p>
           <p className="fsub">Every frame tells a story</p>
-          <p className="logged">Page visits are logged, never your name or your vote.</p>
+          <p className="logged">Page visits and IP addresses are logged, never your name or your vote. IPs are deleted after 30 days.</p>
           <p className="fadmin">
             <a href="/inductions">Join the crew, inductions</a>
           </p>

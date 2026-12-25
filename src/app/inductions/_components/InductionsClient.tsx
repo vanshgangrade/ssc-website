@@ -314,7 +314,7 @@ export default function InductionsClient({
         <footer>
           <p className="fmark">SILVER SCREEN CLUB</p>
           <p className="fsub">Every frame tells a story</p>
-          <p className="logged">Page visits are logged, never your name or your vote.</p>
+          <p className="logged">Page visits and IP addresses are logged, never your name or your vote. IPs are deleted after 30 days.</p>
           {session?.isAdmin && (
             <p className="fadmin">
               <a href="/admin/inductions">Admin, Applications →</a>
