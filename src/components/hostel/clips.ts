@@ -11,6 +11,7 @@ const CLIPS: (VideoClip & { match: string })[] = [
   { match: "obsession", src: "/club/clips/obsession.mp4", x: 0.46 },
   { match: "drishyam", src: "/club/clips/drishyam.mp4", x: 0.5 },
   { match: "mirzapur", src: "/club/clips/mirzapur.mp4", x: 0.5 },
+  { match: "fight club", src: "/club/clips/fightclub.mp4", x: 0.5 },
 ];
 
 export const clipFor = (name: string): Clip | undefined => CLIPS.find((c) => name.toLowerCase().includes(c.match));
