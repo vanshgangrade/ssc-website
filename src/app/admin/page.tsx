@@ -3,8 +3,10 @@ import { redirect } from "next/navigation";
 import { auth, signOut } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { listPolls } from "@/lib/poll";
+import { picksOf } from "@/lib/votes";
 import PollsManager from "./_components/PollsManager";
 import PollToggle from "./_components/PollToggle";
+import VoteRule from "./_components/VoteRule";
 import MovieManager from "./_components/MovieManager";
 import ForceSignOutButton from "./_components/ForceSignOutButton";
 import PaginatedVoters from "./_components/PaginatedVoters";
@@ -62,17 +64,18 @@ export default async function AdminPage({
     prisma.emailLog.findMany({ orderBy: { createdAt: "desc" }, take: 100 }),
   ]);
 
+  const names = new Map(movies.map((m) => [m.id, m.name]));
   const voterRows = votes.map((v) => ({
     userId: v.userId,
     createdAt: v.createdAt.toISOString(),
     updatedAt: v.updatedAt.toISOString(),
     user: v.user,
-    movie: v.movie,
+    movie: { name: picksOf(v).map((id) => names.get(id)).filter(Boolean).join(", ") || v.movie.name },
   }));
 
   const counts: Record<string, number> = Object.fromEntries(movies.map((m) => [m.id, 0]));
   for (const v of votes) {
-    if (v.movieId in counts) counts[v.movieId] += 1;
+    for (const id of picksOf(v)) if (id in counts) counts[id] += 1;
   }
   const total = votes.length;
 
@@ -122,11 +125,17 @@ export default async function AdminPage({
               initialOpen={selectedPoll.isOpen}
               initialClosesAt={selectedPoll.closesAt ? selectedPoll.closesAt.toISOString() : null}
             />
+            <VoteRule
+              key={`${selectedPoll.id}-rule`}
+              pollId={selectedPoll.id}
+              initialMulti={selectedPoll.multi}
+              locked={selectedPoll.status !== "LIVE" && selectedPoll.status !== "DRAFT"}
+            />
           </section>
 
           <section className="admin-card">
             <h2>
-              Standings ({total} vote{total === 1 ? "" : "s"})
+              Standings ({selectedPoll.multi ? `${total} ${total === 1 ? "person" : "people"}` : `${total} vote${total === 1 ? "" : "s"}`})
             </h2>
             <div className="admin-bars">
               {movies.map((m) => {
@@ -165,6 +174,7 @@ export default async function AdminPage({
               }))}
               closesAt={selectedPoll.closesAt ? selectedPoll.closesAt.toISOString() : null}
               live={selectedPoll.status === "LIVE"}
+              multi={selectedPoll.multi}
             />
           </section>
 

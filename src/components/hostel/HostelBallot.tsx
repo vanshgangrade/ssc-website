@@ -10,13 +10,13 @@ import Lit from "./Lit";
 import { Wall } from "./wall";
 import "./hostel.css";
 
-type Session = { email: string; name: string | null } | null;
+export type Session = { email: string; name: string | null } | null;
 export type HostelFilm = { id: string; name: string; meta: string; tagline: string; poster: string; clip?: SheetClip };
 type Results = { total: number; counts: Record<string, number> };
 type Css = CSSProperties & Record<`--${string}`, string | number>;
 
-const COLORS = ["#ffb02e", "#4db5ff", "#2ed3b0", "#ff6f9c", "#b18cff", "#ff8a5c"];
-const fmt = (n: number) => n.toLocaleString("en-IN");
+export const COLORS = ["#ffb02e", "#4db5ff", "#2ed3b0", "#ff6f9c", "#b18cff", "#ff8a5c"];
+export const fmt = (n: number) => n.toLocaleString("en-IN");
 const votes = (n: number) => `${fmt(n)} ${n === 1 ? "vote" : "votes"}`;
 const NUMBERS = ["No", "One", "Two", "Three", "Four", "Five", "Six"];
 
@@ -383,7 +383,7 @@ export function Barcode({ seed }: { seed: string }) {
 }
 
 /** Time left as text; "" once it has passed; null when there is no deadline. */
-function useCountdown(iso: string | null): string | null {
+export function useCountdown(iso: string | null): string | null {
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     if (!iso) return;

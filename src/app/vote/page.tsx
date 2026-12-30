@@ -5,11 +5,12 @@ import { prisma } from "@/lib/prisma";
 import { clipSelect, toSheetClip } from "@/lib/movies";
 import { getPollState } from "@/lib/poll";
 import HostelBallot from "@/components/hostel/HostelBallot";
+import MultiBallot from "@/components/hostel/MultiBallot";
 
 // The voting page, in the hostel block. The previous one is kept at /vote/old.
 export const metadata: Metadata = {
   title: "Vote — Silver Screen Club",
-  description: "Three films, one vote each. Pick what Silver Screen Club shows next at BITS Goa.",
+  description: "Pick what Silver Screen Club shows next at BITS Goa.",
 };
 
 const display = Dela_Gothic_One({ weight: "400", subsets: ["latin"], variable: "--hb-display" });
@@ -32,9 +33,11 @@ export default async function VotePage() {
     : [];
   const version = new Map(prints.map((p) => [p.id, p.v]));
 
+  const Ballot = poll.multi ? MultiBallot : HostelBallot;
+
   return (
     <div className={`${display.variable} ${body.variable} ${pixel.variable}`}>
-      <HostelBallot
+      <Ballot
         session={session?.user ? { email: session.user.email ?? "", name: session.user.name ?? null } : null}
         movies={movies.map(({ clip, ...m }) => ({ ...m, poster: `/api/posters/${m.id}?v=${version.get(m.id)}`, clip: toSheetClip(m.id, clip) }))}
         initialPollOpen={poll.isOpen}

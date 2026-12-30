@@ -13,6 +13,9 @@ Deploys to Vercel.
   unique foreign key to `User`, so a second vote from the same account updates
   the existing row instead of creating a new one (an upsert). Casting a vote
   requires a signed-in session; the API never accepts a raw email string.
+- **Several picks**: a poll can let people pick every film they'd come for
+  (`Poll.multi`, set in `/admin`). It is still one row per person; the extra
+  picks are in `Vote.alsoIds`, and results count people, not picks.
 - **Vote changes**: allowed any time while the poll is open (mirrors the "change
   vote" link in the UI). An admin can close voting from `/admin`, after which
   `/api/vote` rejects new votes with 403.

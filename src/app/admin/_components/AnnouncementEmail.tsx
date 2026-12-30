@@ -4,9 +4,9 @@ import { useMemo, useState } from "react";
 import { announcementSubject, buildAnnouncement, type EmailFilm } from "@/lib/announcement";
 
 /** Shows the announcement email for a poll and hands it over ready to paste. It never sends anything itself. */
-export default function AnnouncementEmail({ films, closesAt, live }: { films: EmailFilm[]; closesAt: string | null; live: boolean }) {
+export default function AnnouncementEmail({ films, closesAt, live, multi }: { films: EmailFilm[]; closesAt: string | null; live: boolean; multi: boolean }) {
   const [said, setSaid] = useState<string | null>(null);
-  const html = useMemo(() => buildAnnouncement(films, closesAt), [films, closesAt]);
+  const html = useMemo(() => buildAnnouncement(films, closesAt, multi), [films, closesAt, multi]);
   const subject = announcementSubject(films);
 
   if (!films.length) return <p className="admin-empty">Add films to this poll and the email appears here.</p>;

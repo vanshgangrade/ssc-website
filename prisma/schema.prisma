@@ -87,6 +87,8 @@ model Poll {
   status    PollStatus @default(DRAFT)
   isOpen    Boolean    @default(true)
   closesAt  DateTime?
+  // Off: one film each. On: people pick every film they'd come for.
+  multi     Boolean    @default(false)
   order     Int        @default(0)
   createdAt DateTime   @default(now())
 
@@ -126,12 +128,15 @@ model MovieClip {
 }
 
 // One row per (user, poll) pair, enforced by the unique constraint below —
-// this is what physically guarantees "one vote per email per poll".
+// this is what physically guarantees "one vote per email per poll". On polls
+// that take several films, the row holds all of that person's picks: movieId is
+// the first and alsoIds the others (see src/lib/votes.ts).
 model Vote {
   id        String   @id @default(cuid())
   userId    String
   pollId    String
   movieId   String
+  alsoIds   String[] @default([])
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

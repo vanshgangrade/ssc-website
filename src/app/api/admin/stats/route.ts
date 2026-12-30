@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { picksOf } from "@/lib/votes";
 
 export async function GET(req: Request) {
   const session = await auth();
@@ -24,8 +25,10 @@ export async function GET(req: Request) {
 
   const counts: Record<string, number> = Object.fromEntries(movies.map((m) => [m.id, 0]));
   for (const v of votes) {
-    if (v.movieId in counts) counts[v.movieId] += 1;
+    for (const id of picksOf(v)) if (id in counts) counts[id] += 1;
   }
+
+  const names = new Map(movies.map((m) => [m.id, m.name]));
 
   return NextResponse.json({
     total: votes.length,
@@ -34,7 +37,7 @@ export async function GET(req: Request) {
     voters: votes.map((v) => ({
       email: v.user.email,
       name: v.user.name,
-      movie: v.movie.name,
+      movie: picksOf(v).map((id) => names.get(id)).filter(Boolean).join(", ") || v.movie.name,
       votedAt: v.createdAt,
       updatedAt: v.updatedAt,
     })),

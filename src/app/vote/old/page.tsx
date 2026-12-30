@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getPollState } from "@/lib/poll";
@@ -9,6 +10,7 @@ export const metadata: Metadata = { title: "SSC — Vote the Next Screening", ro
 
 export default async function Home() {
   const [session, pollState] = await Promise.all([auth(), getPollState()]);
+  if (pollState.multi) redirect("/vote"); // this page only knows one vote each
   const movies = pollState.pollId
     ? await prisma.movie.findMany({
         where: { pollId: pollState.pollId },

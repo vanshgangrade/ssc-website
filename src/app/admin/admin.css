@@ -653,3 +653,9 @@ body:has(.admin-wrap) {
   border-radius: 4px;
   background: #0b0818;
 }
+
+.vote-rule { display: flex; flex-wrap: wrap; gap: 6px 24px; margin-top: 20px; border: 0; padding: 0; }
+.vote-rule legend { margin-bottom: 6px; font-weight: 600; }
+.vote-rule label { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
+.vote-rule:disabled label { cursor: default; opacity: 0.6; }
+.vote-rule .admin-error { flex-basis: 100%; }

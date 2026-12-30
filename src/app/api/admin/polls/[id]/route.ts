@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { setLivePoll, setPollStatus, setPollOpen, setPollClosesAt, renamePoll, deletePoll } from "@/lib/poll";
+import { setLivePoll, setPollStatus, setPollOpen, setPollClosesAt, setPollMulti, renamePoll, deletePoll } from "@/lib/poll";
 
 const bodySchema = z.object({
   title: z.string().trim().min(1).max(120).optional(),
@@ -10,6 +10,8 @@ const bodySchema = z.object({
   isOpen: z.boolean().optional(),
   // ISO string to set a deadline, null to clear it. Omit to leave unchanged.
   closesAt: z.string().datetime().nullable().optional(),
+  // Whether people can pick several films.
+  multi: z.boolean().optional(),
 });
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -25,7 +27,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
 
-  const { title, status, isOpen, closesAt } = parsed.data;
+  const { title, status, isOpen, closesAt, multi } = parsed.data;
+
+  if (multi !== undefined) {
+    const problem = await setPollMulti(id, multi);
+    if (problem) return NextResponse.json({ error: problem }, { status: 409 });
+  }
 
   if (title !== undefined) await renamePoll(id, title);
   // Going live is a special case: it must also demote whatever poll was live before it.

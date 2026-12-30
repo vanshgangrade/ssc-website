@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { movieInputSchema } from "@/lib/movieValidation";
+import { deleteMovie } from "@/lib/votes";
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
@@ -32,8 +33,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   const { id } = await params;
 
   try {
-    // onDelete: Cascade on Vote.movie means deleting a movie also clears its votes.
-    await prisma.movie.delete({ where: { id } });
+    await deleteMovie(id);
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json({ error: "Movie not found" }, { status: 404 });
