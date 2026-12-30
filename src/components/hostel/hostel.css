@@ -64,6 +64,15 @@ html:has(.hb) { scroll-behavior: smooth; }
 .hb-foot a { line-height: 44px; }
 .hb-foot p { flex-basis: 100%; text-align: left; font-size: 15px; font-weight: 400; opacity: .75; }
 
+/* while a vote is on its way */
+.hb-send { position: fixed; z-index: 10; inset: 0; display: grid; place-content: center; justify-items: center; gap: 30px; background: #0b0818; text-align: center; }
+.hb-send svg { display: block; width: min(300px, 66vw); }
+.hb-send rect { fill: #2a2050; }
+.hb-send.sending rect { animation: hb-flicker 1.6s steps(1) infinite; }
+@keyframes hb-flicker { 0% { fill: var(--c); } 28% { fill: #2a2050; } 62% { fill: #ffe2ad; } 74% { fill: #2a2050; } }
+.hb-send.saved rect { fill: var(--c); transition: fill 1ms; }
+.hb-send p { font: 400 clamp(24px, 4vw, 34px)/1.1 var(--hb-display), "Arial Black", sans-serif; letter-spacing: -0.02em; }
+
 /* the ticket: violet, and pixels all the way down */
 .hb-ticket { --px: 7px; width: min(600px, 100vw); max-width: none; max-height: 100dvh; margin: auto; padding: 18px 26px; border: 0; overflow: hidden auto; background: none; color: #f3ecff; font-family: var(--hb-pixel), monospace; }
 .hb-ticket::backdrop { background: #07050fe6; }

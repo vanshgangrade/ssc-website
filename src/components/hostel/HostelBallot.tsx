@@ -7,6 +7,7 @@ import { parseDetails, shortNote } from "@/lib/filmDetails";
 import type { SheetClip } from "@/lib/movies";
 import { clipFor } from "./clips";
 import Lit from "./Lit";
+import Sending, { SAVED_MS, SENDING_MS, wait, type Phase } from "./Sending";
 import { Wall } from "./wall";
 import "./hostel.css";
 
@@ -37,6 +38,7 @@ export default function HostelBallot({
   const [myVote, setMyVote] = useState<string | null>(null);
   const [pollOpen, setPollOpen] = useState(initialPollOpen);
   const [pending, setPending] = useState<string | null>(null);
+  const [phase, setPhase] = useState<Phase>(null);
   const [error, setError] = useState<string | null>(null);
   // Set once per vote cast on this visit: what the total was, and which number this is (to open the ticket).
   const [cast, setCast] = useState<{ no: number; at: number | null } | null>(null);
@@ -102,6 +104,8 @@ export default function HostelBallot({
     const before = myVote;
     setError(null);
     setPending(id);
+    setPhase("sending");
+    const shown = wait(SENDING_MS);
     try {
       const res = await fetch("/api/vote", {
         method: "POST",
@@ -110,15 +114,18 @@ export default function HostelBallot({
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error);
       setMyVote(id);
-      const now = await refresh();
-      setCast((c) => ({ no: (c?.no ?? 0) + 1, at: now?.total ?? null }));
+      const [now] = await Promise.all([refresh(), shown]);
+      setPhase("saved");
       navigator.vibrate?.(35);
+      await wait(SAVED_MS);
+      setCast((c) => ({ no: (c?.no ?? 0) + 1, at: now?.total ?? null }));
     } catch (e) {
       const why = e instanceof Error && e.message && !/fetch|network/i.test(e.message) ? e.message : "That didn’t go through";
       setMyVote(before);
       setError(`${why}. ${before ? "Your earlier vote still stands." : "Your vote wasn’t saved. Try again."}`);
     } finally {
       setPending(null);
+      setPhase(null);
     }
   }
 
@@ -299,6 +306,8 @@ export default function HostelBallot({
         <a href="https://films.silverscreenbitsgoa.com">Film diary</a>
         <p>Page visits and IP addresses are logged, never your name or your vote. IPs are deleted after 30 days.</p>
       </footer>
+
+      <Sending phase={phase} colors={films.filter((f) => f.id === pending).map((f) => f.color)} />
 
       {mine && session && (
         <dialog ref={ticket} className="hb-ticket" aria-label="Your ticket" onClose={ticketClosed} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>

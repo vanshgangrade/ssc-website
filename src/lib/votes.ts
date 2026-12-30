@@ -25,3 +25,21 @@ export async function deleteMovie(id: string): Promise<void> {
     prisma.movie.delete({ where: { id } }), // cascades to votes for this film alone
   ]);
 }
+
+/** Deletes every vote in a live or draft poll, or says why it didn't. Finished results are never touched. */
+export async function resetVotes(pollId: string, expect: number): Promise<string | null> {
+  const poll = await prisma.poll.findUnique({ where: { id: pollId }, select: { status: true } });
+  if (!poll) return "Poll not found";
+  if (poll.status !== "LIVE" && poll.status !== "DRAFT") return "This poll is over, so its votes can’t be reset";
+  const CHANGED = "the count moved";
+  try {
+    await prisma.$transaction(async (tx) => {
+      const { count } = await tx.vote.deleteMany({ where: { pollId } });
+      if (count !== expect) throw new Error(CHANGED); // undoes the delete
+    });
+    return null;
+  } catch (e) {
+    if (e instanceof Error && e.message === CHANGED) return "The number of votes has changed since you opened this page. Reload and check before resetting";
+    throw e;
+  }
+}

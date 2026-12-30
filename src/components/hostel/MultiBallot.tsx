@@ -7,6 +7,7 @@ import { parseDetails, shortNote } from "@/lib/filmDetails";
 import { clipFor } from "./clips";
 import { Barcode, COLORS, fmt, hash, useCountdown, type HostelFilm, type Session } from "./HostelBallot";
 import Lit from "./Lit";
+import Sending, { SAVED_MS, SENDING_MS, wait, type Phase } from "./Sending";
 import { Wall } from "./wall";
 import "./hostel.css";
 import "./multi.css";
@@ -48,7 +49,8 @@ export default function MultiBallot({
   const [picks, setPicks] = useState<string[]>([]); // ticked on the page
   const [saved, setSaved] = useState<string[]>([]); // what the server has
   const [pollOpen, setPollOpen] = useState(initialPollOpen);
-  const [saving, setSaving] = useState(false);
+  const [phase, setPhase] = useState<Phase>(null);
+  const saving = phase !== null;
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState(0); // goes up once per vote sent, to open the ticket
   const [hot, setHot] = useState(-1);
@@ -131,7 +133,8 @@ export default function MultiBallot({
       return;
     }
     setError(null);
-    setSaving(true);
+    setPhase("sending");
+    const shown = wait(SENDING_MS);
     try {
       const res = await fetch("/api/vote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ movieIds: picked.map((f) => f.id) }) });
       const data = await res.json().catch(() => ({}));
@@ -143,14 +146,16 @@ export default function MultiBallot({
       } catch {
         // nothing was kept
       }
-      await refresh();
-      setSent((n) => n + 1);
+      await Promise.all([refresh(), shown]);
+      setPhase("saved");
       navigator.vibrate?.(35);
+      await wait(SAVED_MS);
+      setSent((n) => n + 1);
     } catch (e) {
       const why = e instanceof Error && e.message && !/fetch|network|load failed/i.test(e.message) ? e.message : "That didn’t go through";
       setError(`${why}. ${saved.length ? "Your earlier vote still stands." : "Your vote wasn’t saved. Try again."}`);
     } finally {
-      setSaving(false);
+      setPhase(null);
     }
   }
 
@@ -348,6 +353,8 @@ export default function MultiBallot({
         <a href="https://films.silverscreenbitsgoa.com">Film diary</a>
         <p>Page visits and IP addresses are logged, never your name or your vote. IPs are deleted after 30 days.</p>
       </footer>
+
+      <Sending phase={phase} colors={picked.map((f) => f.color)} />
 
       {mine.length > 0 && session && (
         <dialog ref={ticket} className="hb-ticket" aria-label="Your ticket" onClose={ticketClosed} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>

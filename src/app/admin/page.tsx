@@ -7,6 +7,7 @@ import { picksOf } from "@/lib/votes";
 import PollsManager from "./_components/PollsManager";
 import PollToggle from "./_components/PollToggle";
 import VoteRule from "./_components/VoteRule";
+import ResetVotes from "./_components/ResetVotes";
 import MovieManager from "./_components/MovieManager";
 import ForceSignOutButton from "./_components/ForceSignOutButton";
 import PaginatedVoters from "./_components/PaginatedVoters";
@@ -184,6 +185,7 @@ export default async function AdminPage({
               <VotersExport votes={voterRows} pollTitle={selectedPoll.title} />
             </div>
             <PaginatedVoters votes={voterRows} />
+            {(selectedPoll.status === "LIVE" || selectedPoll.status === "DRAFT") && <ResetVotes key={`${selectedPoll.id}-reset`} pollId={selectedPoll.id} pollTitle={selectedPoll.title} count={votes.length} />}
           </section>
         </>
       )}
