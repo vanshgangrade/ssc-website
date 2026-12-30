@@ -2,7 +2,7 @@
 // Every lit window is a vote. Drawn on a tiny hidden canvas first, one pixel per window.
 
 export type Bar = { votes: number; color: string; dim: boolean };
-export type WallState = { bars: Bar[]; mine: number; hot: number; idle: string | null };
+export type WallState = { bars: Bar[]; mine: number | number[]; hot: number; idle: string | null; people?: number };
 
 const TOP = 104;
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -304,7 +304,7 @@ export class Wall {
     } else {
       const [w, gap] = this.plan(C, R, per);
       const x0 = Math.floor((C - w * bars.length - (bars.length - 1) * gap) / 2);
-      const total = bars.reduce((a, b) => a + b.votes, 0);
+      const total = this.state.people ?? bars.reduce((a, b) => a + b.votes, 0); // percent of people, when one person can pick several films
       const cheer = (t - this.cheerAt) / 1.3;
       bars.forEach((b, i) => {
         const n = Math.round((this.shown[i] ?? 0) / per);
@@ -314,7 +314,7 @@ export class Wall {
         lg.fillStyle = b.color;
         lg.fillRect(bx, R - full, w, full);
         lg.fillRect(bx, R - full - 1, n % w, 1);
-        if (mine === i && n) {
+        if ((mine === i || (Array.isArray(mine) && mine.includes(i))) && n) {
           if (cheer >= 0 && cheer < 1) {
             lg.fillStyle = "#fff";
             lg.fillRect(bx, R - 1 - Math.floor(cheer * (full + 1)), w, 2);

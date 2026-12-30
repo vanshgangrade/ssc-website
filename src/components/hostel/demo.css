@@ -1,0 +1,49 @@
+/* Only for the multiple-vote demo at /vote/demo; everything else comes from hostel.css */
+.hb .dm-note { position: relative; z-index: 4; padding: 10px max(16px, 4vw); background: var(--warm); color: #1d1330; font-size: 15px; line-height: 1.4; text-align: center; }
+.hb .dm-tick { display: flex; align-items: center; justify-content: center; gap: 12px; background: none; color: var(--ink); box-shadow: inset 0 0 0 2px var(--c); }
+.hb .dm-tick:hover:not(:disabled) { background: #ffffff14; }
+.hb .dm-tick[aria-pressed="true"], .hb .dm-tick[aria-pressed="true"]:hover:not(:disabled) { background: var(--c); color: var(--night); }
+.dm-tick svg { flex: none; width: 27px; height: 27px; padding: 3px; box-shadow: inset 0 0 0 2px currentColor; fill: currentColor; }
+/* stays in reach while the films scroll past */
+.dm-bar { position: sticky; z-index: 3; bottom: 0; background: #251a49; box-shadow: 0 -2px 0 #ffffff1f; padding-bottom: env(safe-area-inset-bottom); }
+.dm-bar[hidden] { display: none; }
+.dm-bar .hb-wrap { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 76px; }
+.dm-bar p { flex: 1; line-height: 1.3; }
+.dm-bar p b, .dm-bar p span { display: block; }
+.dm-bar p span { overflow: hidden; color: var(--soft); font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
+.dm-bar .hb-btn { flex: none; }
+.hb .dm-bar .hb-btn:disabled { background: #fbf3e433; color: var(--soft); cursor: not-allowed; }
+/* a ticket for more than one film lists them, each with its poster */
+.tk-main.dm-many { grid-template-columns: minmax(0, 1fr); }
+.dm-films { display: grid; gap: 12px; margin: 14px 0 20px; list-style: none; }
+.dm-films li { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 20px; align-items: center; }
+.dm-films .hb-poster { box-shadow: none; }
+.hb .dm-films h2 { margin: 0; font-size: 42px; }
+.dm-many dl { grid-template-columns: repeat(3, auto); justify-content: space-between; }
+@media (min-width: 761px) and (max-height: 860px) {
+  .dm-films { gap: 8px; margin: 10px 0 14px; }
+  .dm-films li { grid-template-columns: 46px minmax(0, 1fr); }
+  .hb .dm-films h2 { font-size: 36px; }
+  .hb-ticket:has(.dm-many) .tk-stub { gap: 6px; padding-block: 18px 14px; }
+  .hb-ticket:has(.dm-many) .tk-stub b { font-size: 34px; }
+  .hb-ticket:has(.dm-many) .tk-stub svg { height: 40px; }
+}
+@media (max-width: 760px) {
+  .dm-films { gap: 9px; margin: 12px 0 14px; }
+  .dm-films li { grid-template-columns: 42px minmax(0, 1fr); gap: 14px; }
+  .hb .dm-films h2 { font-size: 28px; }
+  .dm-many dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hb-ticket:has(.dm-many) .tk-stub svg { height: 40px; }
+  .dm-bar .hb-wrap { gap: 12px; min-height: 68px; }
+  .dm-bar .hb-btn { padding: 0 16px; }
+}
+@media (max-width: 760px) and (max-height: 700px) {
+  .dm-films { gap: 6px; margin: 8px 0 10px; }
+  .dm-films li { grid-template-columns: 34px minmax(0, 1fr); }
+  .hb .dm-films h2 { font-size: 24px; }
+  .hb-ticket:has(.dm-many) .tk-in { margin-bottom: 12px; }
+  .hb-ticket:has(.dm-many) .tk-stub { gap: 5px; padding-block: 14px 11px; }
+  .hb-ticket:has(.dm-many) .tk-stub b { font-size: 28px; }
+  .hb-ticket:has(.dm-many) .tk-stub svg { height: 30px; }
+  .hb-ticket:has(.dm-many) form { margin-top: 12px; }
+}

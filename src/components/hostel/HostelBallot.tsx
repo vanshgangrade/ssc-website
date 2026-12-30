@@ -322,8 +322,8 @@ export default function HostelBallot({
                     <dd>The Auditorium</dd>
                   </div>
                   <div>
-                    <dt>Time</dt>
-                    <dd>8:00 pm</dd>
+                    <dt>Screening date</dt>
+                    <dd>TBA</dd>
                   </div>
                   {cast?.at != null && (
                     <div>
@@ -357,14 +357,14 @@ export default function HostelBallot({
   );
 }
 
-function hash(s: string): number {
+export function hash(s: string): number {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
   return h;
 }
 
 /** Different for every voter, and decorative only. Bars sit on whole pixels, like everything else here. */
-function Barcode({ seed }: { seed: string }) {
+export function Barcode({ seed }: { seed: string }) {
   let h = hash(seed);
   const bars: { x: number; w: number }[] = [];
   for (let x = 0; x < 100; ) {
